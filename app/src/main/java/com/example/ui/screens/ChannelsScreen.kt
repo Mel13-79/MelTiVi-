@@ -297,7 +297,7 @@ private fun TvChannelsContent(
             Text(
                 text = stringResource(R.string.channels_categories_title),
                 style = MaterialTheme.typography.titleMedium.copy(color = WarmOrange, fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(bottom = 16.dp, horizontal = 16.dp)
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             )
 
             LazyColumn(
@@ -361,7 +361,7 @@ private fun TvChannelsContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, bottom = 12.dp),
+                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -433,7 +433,7 @@ private fun TvChannelsContent(
                 LazyColumn(
                     state = channelListState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp, bottom = 32.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(
