@@ -122,4 +122,5 @@
     <string name="error_http_epg">Сервер телегида вернул ошибку (%1$d). Проверьте ссылку XMLTV.</string>
     <string name="error_empty_epg">В XMLTV-файле не найдено совпадений с каналами текущего плейлиста.</string>
     <string name="error_parse_epg">Не удалось разобрать файл телегида. Убедитесь, что это корректный XMLTV (.xml или .xml.gz).</string>
+    <string name="channels_categories_title">Категории</string>
 </resources>

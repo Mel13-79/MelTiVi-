@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -187,7 +188,8 @@ fun ChannelsScreen(
 }
 
 /**
- * ТВ-режим (Android TV Leanback): горизонтальные ряды карточек по группам + блок предпросмотра.
+ * ТВ-режим (Android TV): трёхколоночный макет в стиле TiViMate.
+ * Слева — категории (группы), по центру — каналы выбранной категории, справа — предпросмотр.
  */
 @Composable
 private fun TvChannelsContent(
@@ -204,13 +206,18 @@ private fun TvChannelsContent(
     onToggleFavorite: (ChannelEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Состояние выбранной категории (по умолчанию первая группа)
+    var selectedTvGroupId by rememberSaveable(activePlaylist.id) {
+        mutableStateOf(groupedSections.firstOrNull()?.groupId ?: -1L)
+    }
+    // Канал, на котором сейчас фокус (для предпросмотра справа)
     var focusedChannel by remember(activePlaylist.id) {
-        mutableStateOf(lastWatchedChannel ?: filteredChannels.firstOrNull())
+        mutableStateOf<ChannelEntity?>(lastWatchedChannel ?: filteredChannels.firstOrNull())
     }
     var currentTime by remember { mutableStateOf(RussianFormatters.formatShortTime()) }
-    val columnListState = rememberLazyListState()
-    val targetChannelFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
+    val groupListState = rememberLazyListState()
+    val channelListState = rememberLazyListState()
     var initialScrollDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
 
     // Обновляем 24-часовые часы на ТВ-экране
@@ -221,7 +228,7 @@ private fun TvChannelsContent(
         }
     }
 
-    // При первом открытии плейлиста переходим и фокусируемся на последнем открытом канале
+    // При первом открытии — ставим фокус на последний просмотренный канал
     LaunchedEffect(groupedSections, lastWatchedChannel?.id, showSearchBar) {
         if (showSearchBar) {
             runCatching { searchFocusRequester.requestFocus() }
@@ -230,142 +237,275 @@ private fun TvChannelsContent(
         if (!initialScrollDone && groupedSections.isNotEmpty()) {
             val target = lastWatchedChannel
             if (target != null) {
-                val sectionIndex = groupedSections.indexOfFirst { sec ->
+                val sectionIdx = groupedSections.indexOfFirst { sec ->
                     sec.channels.any { it.id == target.id }
                 }
-                if (sectionIndex >= 0) {
-                    columnListState.scrollToItem(sectionIndex)
+                if (sectionIdx >= 0) {
+                    // Переключаем группу на ту, где находится канал
+                    selectedTvGroupId = groupedSections[sectionIdx].groupId
+                    // Находим индекс канала в этой группе
+                    val channelIdx = groupedSections[sectionIdx].channels.indexOfFirst { it.id == target.id }
+                    if (channelIdx >= 0) {
+                        channelListState.scrollToItem(channelIdx)
+                    }
                     focusedChannel = target
                 }
             } else {
+                // Нет последнего канала — фокус на первом канале первой группы
                 focusedChannel = groupedSections.first().channels.firstOrNull()
+                channelListState.scrollToItem(0)
             }
             initialScrollDone = true
-            runCatching { targetChannelFocusRequester.requestFocus() }
         }
     }
 
-    val spotlightChannel = focusedChannel ?: lastWatchedChannel ?: filteredChannels.firstOrNull()
+    // Если поиск активен — фильтруем каналы во всех группах
+    val displaySections = if (searchQuery.isNotBlank()) {
+        val filtered = filteredChannels
+        if (filtered.isEmpty()) emptyList()
+        else listOf(ChannelGroupSection(groupId = -1L, groupName = stringResource(R.string.channels_search_results), channels = filtered))
+    } else {
+        groupedSections
+    }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = 20.dp)
+    // Каналы текущей выбранной группы
+    val currentGroupChannels = displaySections
+        .firstOrNull { it.groupId == selectedTvGroupId }
+        ?.channels
+        ?: emptyList()
+
+    // Канал для предпросмотра: либо фокусированный, либо последний просмотренный, либо первый в списке
+    val spotlightChannel = focusedChannel ?: lastWatchedChannel ?: currentGroupChannels.firstOrNull()
+
+    Row(
+        modifier = modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // Верхняя панель Leanback с информацией о выбранном канале и временем
-        Row(
+        // ========== ЛЕВАЯ КОЛОНКА: КАТЕГОРИИ (~25%) ==========
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .weight(0.25f, fill = false)
+                .fillMaxHeight()
+                .background(ObsidianSurface)
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Заголовок "Категории"
+            Text(
+                text = stringResource(R.string.channels_categories_title),
+                style = MaterialTheme.typography.titleMedium.copy(color = WarmOrange, fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(bottom = 16.dp, horizontal = 16.dp)
+            )
+
+            LazyColumn(
+                state = groupListState,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(
+                    items = displaySections,
+                    key = { it.groupId }
+                ) { section ->
+                    val isSelected = section.groupId == selectedTvGroupId
+                    val groupFocusRequester = remember { FocusRequester() }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(groupFocusRequester)
+                            .onFocusChanged { if (it.isFocused) selectedTvGroupId = section.groupId }
+                            .testTag("group_item_${section.groupId}"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
+                        border = if (isSelected) BorderStroke(2.dp, WarmOrange) else BorderStroke(1.dp, OutlineSubtle),
+                        tonalElevation = if (isSelected) 2.dp else 0.dp
+                    ) {
+                        Text(
+                            text = section.groupName,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                color = if (isSelected) WarmOrange else TextPrimary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Разделитель
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(OutlineSubtle)
+        )
+
+        // ========== ЦЕНТРАЛЬНАЯ КОЛОНКА: КАНАЛЫ (~50%) ==========
+        Column(
+            modifier = Modifier
+                .weight(0.5f, fill = false)
+                .fillMaxHeight()
+                .background(ObsidianBg)
+                .padding(vertical = 16.dp)
+        ) {
+            // Заголовок с количеством каналов
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = activePlaylist.name,
-                    style = MaterialTheme.typography.titleLarge.copy(color = WarmOrange)
+                    text = displaySections.firstOrNull { it.groupId == selectedTvGroupId }?.groupName ?: "",
+                    style = MaterialTheme.typography.titleMedium.copy(color = WarmOrange, fontWeight = FontWeight.Bold)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = stringResource(R.string.playlists_channels_count, activePlaylist.channelCount),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.playlists_channels_count, currentGroupChannels.size),
+                    style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary
                 )
             }
 
-            Text(
-                text = currentTime,
-                style = MaterialTheme.typography.headlineMedium.copy(color = TextPrimary)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (showSearchBar) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                singleLine = true,
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = WarmOrange
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.channels_search_clear)
-                            )
+            if (showSearchBar) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = WarmOrange
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.channels_search_clear)
+                                )
+                            }
                         }
+                    },
+                    placeholder = { Text(stringResource(R.string.channels_search_hint)) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = WarmOrange,
+                        unfocusedBorderColor = OutlineSubtle,
+                        focusedContainerColor = CardSurface,
+                        unfocusedContainerColor = CardSurface
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .focusRequester(searchFocusRequester)
+                        .testTag("tv_search_input")
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            if (currentGroupChannels.isEmpty()) {
+                EmptyChannelsState(
+                    title = if (searchQuery.isNotBlank()) {
+                        stringResource(R.string.channels_search_empty, searchQuery)
+                    } else {
+                        stringResource(R.string.channels_empty_title)
+                    },
+                    subtitle = "",
+                    buttonText = if (searchQuery.isNotBlank()) stringResource(R.string.channels_search_clear) else null,
+                    onActionClick = { onSearchQueryChange("") },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp)
+                )
+            } else {
+                LazyColumn(
+                    state = channelListState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp, bottom = 32.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(
+                        items = currentGroupChannels,
+                        key = { it.id }
+                    ) { channel ->
+                        val isLastWatched = channel.id == lastWatchedChannel?.id
+                        val channelFocusRequester = remember { FocusRequester() }
+
+                        TvChannelCard(
+                            channel = channel,
+                            isLastWatched = isLastWatched,
+                            nowNext = channelNowNextMap[channel.id],
+                            currentTimeMs = currentTimeMs,
+                            onClick = { onChannelClick(channel) },
+                            onToggleFavorite = { onToggleFavorite(channel) },
+                            onFocused = { focusedChannel = channel },
+                            focusRequester = channelFocusRequester,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(channelFocusRequester)
+                                .onFocusChanged { if (it.isFocused) focusedChannel = channel }
+                                .testTag("channel_item_${channel.id}")
+                        )
                     }
-                },
-                placeholder = { Text(stringResource(R.string.channels_search_hint)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = WarmOrange,
-                    unfocusedBorderColor = OutlineSubtle,
-                    focusedContainerColor = CardSurface,
-                    unfocusedContainerColor = CardSurface
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp)
-                    .focusRequester(searchFocusRequester)
-                    .testTag("tv_search_input")
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        } else if (spotlightChannel != null) {
-            // Карточка предпросмотра текущего канала в стиле Android TV
-            TvSpotlightHeader(
-                channel = spotlightChannel,
-                nowNext = channelNowNextMap[spotlightChannel.id],
-                currentTimeMs = currentTimeMs,
-                isLastWatched = spotlightChannel.id == lastWatchedChannel?.id,
-                onWatchClick = { onChannelClick(spotlightChannel) },
-                onToggleFavorite = { onToggleFavorite(spotlightChannel) },
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
-            Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
         }
 
-        if (groupedSections.isEmpty()) {
-            EmptyChannelsState(
-                title = if (searchQuery.isNotBlank()) {
-                    stringResource(R.string.channels_search_empty, searchQuery)
-                } else {
-                    stringResource(R.string.channels_empty_title)
-                },
-                subtitle = "",
-                buttonText = if (searchQuery.isNotBlank()) stringResource(R.string.channels_search_clear) else null,
-                onActionClick = { onSearchQueryChange("") }
-            )
-        } else {
-            val targetId = lastWatchedChannel?.id ?: groupedSections.first().channels.firstOrNull()?.id
+        // Разделитель
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(OutlineSubtle)
+        )
 
-            LazyColumn(
-                state = columnListState,
-                contentPadding = PaddingValues(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(
-                    items = groupedSections,
-                    key = { it.groupId }
-                ) { section ->
-                    TvChannelGroupRow(
-                        section = section,
-                        channelNowNextMap = channelNowNextMap,
-                        currentTimeMs = currentTimeMs,
-                        lastWatchedChannelId = lastWatchedChannel?.id,
-                        focusTargetChannelId = targetId,
-                        targetFocusRequester = targetChannelFocusRequester,
-                        onChannelClick = onChannelClick,
-                        onToggleFavorite = onToggleFavorite,
-                        onChannelFocused = { focusedChannel = it }
+        // ========== ПРАВАЯ КОЛОНКА: ПРЕДПРОСМОТР (~25%) ==========
+        Box(
+            modifier = Modifier
+                .weight(0.25f, fill = false)
+                .fillMaxHeight()
+                .background(ObsidianSurface)
+                .padding(16.dp)
+        ) {
+            if (spotlightChannel != null) {
+                TvSpotlightHeader(
+                    channel = spotlightChannel,
+                    nowNext = channelNowNextMap[spotlightChannel.id],
+                    currentTimeMs = currentTimeMs,
+                    isLastWatched = spotlightChannel.id == lastWatchedChannel?.id,
+                    onWatchClick = { onChannelClick(spotlightChannel) },
+                    onToggleFavorite = { onToggleFavorite(spotlightChannel) },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                // Пустое состояние предпросмотра
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Tv,
+                        contentDescription = null,
+                        tint = TextMuted,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.channels_select_channel_preview),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMuted,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
