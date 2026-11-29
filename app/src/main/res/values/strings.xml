@@ -125,4 +125,5 @@
     <string name="channels_categories_title">Категории</string>
     <string name="channels_search_results">Результаты поиска</string>
     <string name="channels_select_channel_preview">Выберите канал для предпросмотра</string>
+    <string name="channels_no_epg_data">Нет данных EPG для отображения</string>
 </resources>
