@@ -97,6 +97,8 @@ import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.ChannelGroupSection
 import com.example.ui.viewmodel.ChannelNowNext
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.onFocusChanged
 
 /**
  * Экран каналов и избранного с автоматической адаптацией:
