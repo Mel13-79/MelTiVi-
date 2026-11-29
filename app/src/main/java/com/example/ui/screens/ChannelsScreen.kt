@@ -102,7 +102,6 @@ import com.example.ui.viewmodel.ChannelNowNext
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.weight
 
 /**
  * Экран каналов и избранного с автоматической адаптацией:
@@ -251,7 +250,7 @@ private fun TvChannelsContent(
     // Корректируем индекс при смене группы
     LaunchedEffect(selectedTvGroupId, currentGroupChannels.size) {
         if (focusedChannelIndex >= currentGroupChannels.size) {
-            focusedChannelIndex = max(0, currentGroupChannels.size - 1)
+            focusedChannelIndex = maxOf(0, currentGroupChannels.size - 1)
         }
     }
 
@@ -533,7 +532,7 @@ private fun TvChannelsContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0f)
+                    .height(0.dp)
                     .weight(0.25f, fill = true)
                     .padding(16.dp)
             ) {
@@ -613,7 +612,7 @@ private fun TvChannelsContent(
         }
     }
 }
-}
+
 
 @Composable
 private fun TvChannelPreview(
