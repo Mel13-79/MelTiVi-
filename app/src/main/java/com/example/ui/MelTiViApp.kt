@@ -17,15 +17,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlaylistPlay
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -100,11 +100,11 @@ private enum class MainTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    CHANNELS(R.string.nav_channels, Icons.Filled.Tv, Icons.Outlined.Tv, "nav_channels"),
+    HOME(R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+    PLAYLISTS(R.string.nav_playlists, Icons.Filled.PlaylistPlay, Icons.Outlined.PlaylistPlay, "nav_playlists"),
     GUIDE(R.string.nav_guide, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth, "nav_guide"),
-    FAVORITES(R.string.nav_favorites, Icons.Filled.Star, Icons.Outlined.StarOutline, "nav_favorites"),
-    SEARCH(R.string.nav_search, Icons.Filled.Search, Icons.Outlined.Search, "nav_search"),
-    PLAYLISTS(R.string.nav_playlists, Icons.Filled.PlaylistPlay, Icons.Outlined.PlaylistPlay, "nav_playlists")
+    SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings"),
+    ABOUT(R.string.nav_about, Icons.Filled.Info, Icons.Outlined.Info, "nav_about")
 }
 
 /**
@@ -155,7 +155,7 @@ fun MelTiViApp(
 
             composable<MainRoute> {
                 val snackbarHostState = remember { SnackbarHostState() }
-                var selectedTab by rememberSaveable { mutableStateOf(MainTab.CHANNELS) }
+                var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
                 var initialTabResolved by rememberSaveable { mutableStateOf(false) }
                 var settingsTargetPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
 
@@ -165,7 +165,7 @@ fun MelTiViApp(
                         if (playlists.isEmpty()) {
                             selectedTab = MainTab.PLAYLISTS
                         } else {
-                            selectedTab = MainTab.CHANNELS
+                            selectedTab = MainTab.HOME
                             initialTabResolved = true
                         }
                     }
@@ -185,12 +185,9 @@ fun MelTiViApp(
                     }
                 }
 
-                // Нажатие Back на второстепенных вкладках возвращает на «Каналы»
-                BackHandler(enabled = selectedTab != MainTab.CHANNELS && playlists.isNotEmpty()) {
-                    if (selectedTab == MainTab.SEARCH) {
-                        viewModel.updateSearchQuery("")
-                    }
-                    selectedTab = MainTab.CHANNELS
+                // Нажатие Back на второстепенных вкладках возвращает на «Общие»
+                BackHandler(enabled = selectedTab != MainTab.HOME && playlists.isNotEmpty()) {
+                    selectedTab = MainTab.HOME
                 }
 
                 val openChannelInPlayer: (ChannelEntity, List<ChannelEntity>) -> Unit = { ch, queue ->
@@ -200,7 +197,7 @@ fun MelTiViApp(
 
                 val renderMainContent: @Composable () -> Unit = {
                     when (selectedTab) {
-                        MainTab.CHANNELS, MainTab.FAVORITES, MainTab.SEARCH -> {
+                        MainTab.HOME -> {
                             ChannelsScreen(
                                 activePlaylist = activePlaylist,
                                 groups = groups,
@@ -212,8 +209,8 @@ fun MelTiViApp(
                                 lastWatchedChannel = lastWatchedChannel,
                                 selectedGroupId = selectedGroupId,
                                 searchQuery = searchQuery,
-                                favoritesOnly = selectedTab == MainTab.FAVORITES,
-                                showSearchBarInTv = selectedTab == MainTab.SEARCH,
+                                favoritesOnly = false,
+                                showSearchBarInTv = false,
                                 onSelectGroup = viewModel::selectGroup,
                                 onSearchQueryChange = viewModel::updateSearchQuery,
                                 onChannelClick = openChannelInPlayer,
@@ -250,12 +247,12 @@ fun MelTiViApp(
                                 onAddPlaylist = { name, url, epgUrl, onSuccess ->
                                     viewModel.addPlaylist(name, url, epgUrl) {
                                         onSuccess()
-                                        selectedTab = MainTab.CHANNELS
+                                        selectedTab = MainTab.HOME
                                     }
                                 },
                                 onSelectPlaylist = { id ->
                                     viewModel.selectPlaylist(id)
-                                    selectedTab = MainTab.CHANNELS
+                                    selectedTab = MainTab.HOME
                                 },
                                 onRefreshPlaylist = viewModel::refreshPlaylist,
                                 onUpdatePlaylistSettings = { id, name, url, epgUrl, loadEpgNow, onSuccess ->
@@ -263,6 +260,26 @@ fun MelTiViApp(
                                 },
                                 onDeletePlaylist = viewModel::deletePlaylist,
                                 onClearError = viewModel::clearError
+                            )
+                        }
+                        MainTab.SETTINGS -> {
+                            Text(
+                                text = stringResource(R.string.nav_settings),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = TextPrimary,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(32.dp)
+                            )
+                        }
+                        MainTab.ABOUT -> {
+                            Text(
+                                text = stringResource(R.string.nav_about),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = TextPrimary,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(32.dp)
                             )
                         }
                     }
@@ -292,9 +309,6 @@ fun MelTiViApp(
                             TvNavigationRail(
                                 selectedTab = selectedTab,
                                 onTabSelected = { tab ->
-                                    if (selectedTab == MainTab.SEARCH && tab != MainTab.SEARCH) {
-                                        viewModel.updateSearchQuery("")
-                                    }
                                     selectedTab = tab
                                 }
                             )
@@ -307,10 +321,11 @@ fun MelTiViApp(
                 } else {
                     // Телефонный режим: нижняя панель навигации Material 3
                     val phoneTabs = listOf(
-                        MainTab.CHANNELS,
+                        MainTab.HOME,
                         MainTab.GUIDE,
-                        MainTab.FAVORITES,
-                        MainTab.PLAYLISTS
+                        MainTab.PLAYLISTS,
+                        MainTab.SETTINGS,
+                        MainTab.ABOUT
                     )
                     Scaffold(
                         containerColor = ObsidianBg,
