@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -223,6 +225,7 @@ private fun TvChannelsContent(
     val categoryListState = rememberLazyListState()
     val channelListState = rememberLazyListState()
     var initialScrollDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
+    var initialFocusDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
 
     // Обновляем 24-часовые часы на ТВ-экране
     LaunchedEffect(Unit) {
@@ -331,6 +334,8 @@ private fun TvChannelsContent(
                                 .fillMaxWidth()
                                 .focusRequester(groupFocusRequester)
                                 .onFocusChanged { if (it.isFocused) selectedTvGroupId = section.groupId }
+                                .focusable()
+                                .focusProperties { left = FocusRequester.Cancel }
                                 .testTag("group_item_${section.groupId}"),
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
@@ -459,11 +464,21 @@ private fun TvChannelsContent(
                             val isLastWatched = channel.id == lastWatchedChannel?.id
                             val channelFocusRequester = remember { FocusRequester() }
 
+                            LaunchedEffect(initialFocusDone, index) {
+                                if (!initialFocusDone && index == focusedChannelIndex) {
+                                    runCatching { channelFocusRequester.requestFocus() }
+                                    initialFocusDone = true
+                                }
+                            }
+
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRequester(channelFocusRequester)
                                     .onFocusChanged { if (it.isFocused) focusedChannelIndex = index }
+                                    .clickable { onChannelClick(channel) }
+                                    .focusable()
+                                    .focusProperties { right = FocusRequester.Cancel }
                                     .testTag("channel_item_${channel.id}"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (isFocused) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
@@ -521,19 +536,18 @@ private fun TvChannelsContent(
                 .background(OutlineSubtle)
         )
 
-        // ========== ПРАВАЯ ЧАСТЬ (~55%): Column[Предпросмотр(25%) | EPG(75%)] ==========
+        // ========== ПРАВАЯ ЧАСТЬ (~55%): Column[Предпросмотр] ==========
         Column(
             modifier = Modifier
-                .weight(0.55f, fill = false)
+                .weight(0.55f)
                 .fillMaxHeight()
                 .background(ObsidianBg)
+                .focusProperties { enter = FocusRequester.Cancel }
         ) {
-            // --- ПРЕДПРОСМОТР (25% высоты) ---
+            // --- ПРЕДПРОСМОТР ---
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.dp)
-                    .weight(0.25f, fill = true)
                     .padding(16.dp)
             ) {
                 if (spotlightChannel != null) {
@@ -569,46 +583,6 @@ private fun TvChannelsContent(
                     }
                 }
             }
-
-            // Разделитель внутри правой части
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(OutlineSubtle)
-            )
-
-            // --- EPG СЕТКА (75% высоты) ---
-            if (spotlightChannel != null) {
-                EPGGridSection(
-                    channels = currentGroupChannels,
-                    channelNowNextMap = channelNowNextMap,
-                    currentTimeMs = currentTimeMs,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(0.75f, fill = true)
-                        .padding(16.dp)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(0.75f, fill = true)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = stringResource(R.string.channels_no_epg_data),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextMuted,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -626,7 +600,7 @@ private fun TvChannelPreview(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
@@ -642,13 +616,10 @@ private fun TvChannelPreview(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            Column(
-                verticalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxSize()
-            ) {
+            Column {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -761,186 +732,6 @@ private fun TvChannelPreview(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun EPGGridSection(
-    channels: List<ChannelEntity>,
-    channelNowNextMap: Map<Long, ChannelNowNext>,
-    currentTimeMs: Long,
-    modifier: Modifier = Modifier
-) {
-    // Показываем передачи "Сейчас" и "Далее" для каждого канала в виде сетки
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(top = 8.dp),
-        modifier = modifier.fillMaxSize()
-    ) {
-        items(
-            items = channels,
-            key = { it.id }
-        ) { channel ->
-            val nowNext = channelNowNextMap[channel.id]
-            val currentProgram = nowNext?.current
-            val nextProgram = nowNext?.next
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .padding(horizontal = 4.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = CardSurface,
-                border = BorderStroke(1.dp, OutlineSubtle.copy(alpha = 0.5f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Заголовок канала
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ChannelLogo(
-                            channelName = channel.name,
-                            logoUrl = channel.logoUrl,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = channel.name,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Передача "Сейчас"
-                    if (currentProgram != null) {
-                        EPGProgramRow(
-                            program = currentProgram,
-                            label = stringResource(R.string.guide_status_live),
-                            labelColor = WarmOrange,
-                            isLive = true,
-                            currentTimeMs = currentTimeMs
-                        )
-                    }
-
-                    // Передача "Далее"
-                    if (nextProgram != null) {
-                        EPGProgramRow(
-                            program = nextProgram,
-                            label = stringResource(R.string.guide_status_upcoming),
-                            labelColor = TextSecondary,
-                            isLive = false,
-                            currentTimeMs = currentTimeMs
-                        )
-                    }
-
-                    // Если нет передач
-                    if (currentProgram == null && nextProgram == null) {
-                        Text(
-                            text = stringResource(R.string.guide_no_programs_for_channel),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EPGProgramRow(
-    program: EpgProgramEntity,
-    label: String,
-    labelColor: androidx.compose.ui.graphics.Color,
-    isLive: Boolean,
-    currentTimeMs: Long
-) {
-    val duration = (program.endTimeMs - program.startTimeMs).coerceAtLeast(1L)
-    val progress = if (isLive) {
-        ((currentTimeMs - program.startTimeMs).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(labelColor)
-                        .padding(horizontal = 4.dp, vertical = 1.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (labelColor == WarmOrange) ObsidianBg else TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        fontSize = 10.sp
-                    )
-                }
-                Text(
-                    text = RussianFormatters.formatShortTime(program.startTimeMs),
-                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted),
-                    fontSize = 10.sp
-                )
-            }
-            Text(
-                text = RussianFormatters.formatShortTime(program.endTimeMs),
-                style = MaterialTheme.typography.labelSmall.copy(color = TextMuted),
-                fontSize = 10.sp
-            )
-        }
-
-        Text(
-            text = program.title,
-            style = MaterialTheme.typography.bodySmall.copy(
-                color = if (isLive) TextPrimary else TextSecondary,
-                fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if (isLive) {
-            LinearProgressIndicator(
-                progress = { progress },
-                color = WarmOrange,
-                trackColor = OutlineSubtle,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-            )
         }
     }
 }
