@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -200,6 +201,7 @@ fun ChannelsScreen(
  * Правая часть (~55%): Column[Предпросмотр(25% высоты) | EPG-сетка(75% высоты)].
  */
 @Composable
+@OptIn(ExperimentalComposeUiApi::class)
 private fun TvChannelsContent(
     activePlaylist: PlaylistEntity,
     groupedSections: List<ChannelGroupSection>,
@@ -542,7 +544,7 @@ private fun TvChannelsContent(
                 .weight(0.55f)
                 .fillMaxHeight()
                 .background(ObsidianBg)
-                .focusProperties { enter = FocusRequester.Cancel }
+                .focusProperties { enter = { FocusRequester.Cancel } }
         ) {
             // --- ПРЕДПРОСМОТР ---
             Box(
