@@ -124,7 +124,6 @@ fun MelTiViApp(
     val allChannels by viewModel.allChannels.collectAsStateWithLifecycle()
     val filteredChannels by viewModel.filteredChannels.collectAsStateWithLifecycle()
     val groupedSections by viewModel.groupedSections.collectAsStateWithLifecycle()
-    val favoriteChannels by viewModel.favoriteChannels.collectAsStateWithLifecycle()
     val epgProgramsByChannel by viewModel.epgProgramsByChannel.collectAsStateWithLifecycle()
     val channelNowNextMap by viewModel.channelNowNextMap.collectAsStateWithLifecycle()
     val currentTimeMs by viewModel.currentTimeMs.collectAsStateWithLifecycle()
@@ -204,13 +203,11 @@ fun MelTiViApp(
                                 groups = groups,
                                 filteredChannels = filteredChannels,
                                 groupedSections = groupedSections,
-                                favoriteChannels = favoriteChannels,
                                 channelNowNextMap = channelNowNextMap,
                                 currentTimeMs = currentTimeMs,
                                 lastWatchedChannel = lastWatchedChannel,
                                 selectedGroupId = selectedGroupId,
                                 searchQuery = searchQuery,
-                                favoritesOnly = false,
                                 showSearchBarInTv = false,
                                 onSelectGroup = viewModel::selectGroup,
                                 onSearchQueryChange = viewModel::updateSearchQuery,

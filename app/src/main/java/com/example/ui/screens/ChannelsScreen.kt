@@ -117,13 +117,11 @@ fun ChannelsScreen(
     groups: List<ChannelGroupEntity>,
     filteredChannels: List<ChannelEntity>,
     groupedSections: List<ChannelGroupSection>,
-    favoriteChannels: List<ChannelEntity>,
     channelNowNextMap: Map<Long, ChannelNowNext>,
     currentTimeMs: Long,
     lastWatchedChannel: ChannelEntity?,
     selectedGroupId: Long?,
     searchQuery: String,
-    favoritesOnly: Boolean,
     showSearchBarInTv: Boolean,
     onSelectGroup: (Long?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -140,20 +138,6 @@ fun ChannelsScreen(
             subtitle = stringResource(R.string.channels_empty_subtitle),
             buttonText = stringResource(R.string.playlists_title),
             onActionClick = onNavigateToPlaylists,
-            modifier = modifier
-        )
-        return
-    }
-
-    if (favoritesOnly) {
-        FavoritesContent(
-            favorites = favoriteChannels,
-            channelNowNextMap = channelNowNextMap,
-            currentTimeMs = currentTimeMs,
-            lastWatchedChannel = lastWatchedChannel,
-            uiMode = uiMode,
-            onChannelClick = { ch -> onChannelClick(ch, favoriteChannels) },
-            onToggleFavorite = onToggleFavorite,
             modifier = modifier
         )
         return
@@ -1297,100 +1281,6 @@ private fun PhoneChannelsContent(
             ) {
                 items(
                     items = filteredChannels,
-                    key = { it.id }
-                ) { channel ->
-                    PhoneChannelCard(
-                        channel = channel,
-                        isLastWatched = channel.id == lastWatchedChannel?.id,
-                        nowNext = channelNowNextMap[channel.id],
-                        currentTimeMs = currentTimeMs,
-                        onClick = { onChannelClick(channel) },
-                        onToggleFavorite = { onToggleFavorite(channel) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FavoritesContent(
-    favorites: List<ChannelEntity>,
-    channelNowNextMap: Map<Long, ChannelNowNext>,
-    currentTimeMs: Long,
-    lastWatchedChannel: ChannelEntity?,
-    uiMode: AppUiMode,
-    onChannelClick: (ChannelEntity) -> Unit,
-    onToggleFavorite: (ChannelEntity) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val firstFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(uiMode, favorites.isNotEmpty()) {
-        if (uiMode == AppUiMode.TvUi && favorites.isNotEmpty()) {
-            runCatching { firstFocusRequester.requestFocus() }
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = if (uiMode == AppUiMode.TvUi) 20.dp else 8.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.channels_favorites_title),
-            style = if (uiMode == AppUiMode.TvUi) {
-                MaterialTheme.typography.headlineLarge
-            } else {
-                MaterialTheme.typography.headlineMedium
-            },
-            color = TextPrimary,
-            modifier = Modifier.padding(horizontal = if (uiMode == AppUiMode.TvUi) 32.dp else 16.dp)
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-
-        if (favorites.isEmpty()) {
-            EmptyChannelsState(
-                title = stringResource(R.string.channels_favorites_empty_title),
-                subtitle = stringResource(R.string.channels_favorites_empty_subtitle),
-                buttonText = null,
-                onActionClick = {},
-                iconIsStar = true
-            )
-        } else if (uiMode == AppUiMode.TvUi) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 220.dp),
-                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(
-                    items = favorites,
-                    key = { _, item -> item.id }
-                ) { index, channel ->
-                    TvChannelCard(
-                        channel = channel,
-                        isLastWatched = channel.id == lastWatchedChannel?.id,
-                        nowNext = channelNowNextMap[channel.id],
-                        currentTimeMs = currentTimeMs,
-                        onClick = { onChannelClick(channel) },
-                        onToggleFavorite = { onToggleFavorite(channel) },
-                        onFocused = {},
-                        focusRequester = if (index == 0) firstFocusRequester else null
-                    )
-                }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 154.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(
-                    items = favorites,
                     key = { it.id }
                 ) { channel ->
                     PhoneChannelCard(

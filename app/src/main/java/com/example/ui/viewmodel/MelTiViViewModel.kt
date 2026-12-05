@@ -234,11 +234,22 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
      */
     val groupedSections: StateFlow<List<ChannelGroupSection>> = combine(
         groups,
-        filteredChannels
-    ) { groupList, channels ->
+        filteredChannels,
+        favoriteChannels
+    ) { groupList, channels, favorites ->
         if (channels.isEmpty()) return@combine emptyList()
+
+        val sections = ArrayList<ChannelGroupSection>()
+        if (favorites.isNotEmpty()) {
+            sections.add(
+                ChannelGroupSection(
+                    groupId = -2L,
+                    groupName = "Избранное",
+                    channels = favorites
+                )
+            )
+        }
         val byGroup = channels.groupBy { it.groupId }
-        val sections = ArrayList<ChannelGroupSection>(byGroup.size)
         for (group in groupList) {
             val list = byGroup[group.id]
             if (!list.isNullOrEmpty()) {
