@@ -374,7 +374,6 @@ private fun TvChannelsContent(
                 modifier = Modifier
                     .weight(0.25f, fill = false)
                     .fillMaxHeight()
-                    .background(ObsidianBg)
                     .padding(vertical = 16.dp)
             ) {
                 // Заголовок с количеством каналов
@@ -543,7 +542,6 @@ private fun TvChannelsContent(
             modifier = Modifier
                 .weight(0.55f)
                 .fillMaxHeight()
-                .background(ObsidianBg)
                 .focusProperties { enter = { FocusRequester.Cancel } }
         ) {
             // --- ПРЕДПРОСМОТР ---

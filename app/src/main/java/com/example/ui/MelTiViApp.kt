@@ -77,6 +77,7 @@ import com.example.ui.screens.TvGuideScreen
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.meltiviBackdrop
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -304,6 +305,7 @@ fun MelTiViApp(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .meltiviBackdrop()
                                 .padding(innerPadding)
                         ) {
                             TvNavigationRail(
@@ -379,6 +381,7 @@ fun MelTiViApp(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .meltiviBackdrop()
                                 .padding(innerPadding)
                         ) {
                             renderMainContent()
