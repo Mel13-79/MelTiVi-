@@ -184,7 +184,18 @@ class IptvRepository(
 
         epgDownloader.downloadAndParse(
             epgUrl,
-            onProgress = onProgress
+            onProgress = onProgress,
+            onChannelIcons = { icons ->
+                val knownIds = resolver
+                if (knownIds != null) {
+                    for ((xmltvId, iconUrl) in icons) {
+                        val channelIds = knownIds[xmltvId.trim().lowercase()] ?: continue
+                        for (cid in channelIds) {
+                            dao.setLogoIfEmpty(cid, iconUrl)
+                        }
+                    }
+                }
+            }
         ) { batch, channelDisplayNames ->
             val channelResolver = resolver
                 ?: buildChannelResolver(channels, channelDisplayNames).also { resolver = it }

@@ -74,6 +74,9 @@ interface MelTiViDao {
     @Query("DELETE FROM channels WHERE playlist_id = :playlistId")
     suspend fun deleteChannelsByPlaylist(playlistId: Long)
 
+    @Query("UPDATE channels SET logo_url = :logoUrl WHERE id = :channelId AND (logo_url IS NULL OR logo_url = '')")
+    suspend fun setLogoIfEmpty(channelId: Long, logoUrl: String)
+
     @Query("UPDATE channels SET is_favorite = :isFavorite WHERE id = :channelId")
     suspend fun updateFavorite(channelId: Long, isFavorite: Boolean)
 

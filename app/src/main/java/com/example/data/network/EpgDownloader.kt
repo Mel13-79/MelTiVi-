@@ -40,6 +40,7 @@ class EpgDownloader(
     suspend fun downloadAndParse(
         rawUrl: String,
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
+        onChannelIcons: (suspend (Map<String, String>) -> Unit)? = null,
         onBatch: suspend (batch: List<ParsedEpgProgram>, channelDisplayNames: Map<String, List<String>>) -> Unit
     ): Map<String, List<String>> = withContext(Dispatchers.IO) {
         val url = rawUrl.trim()
@@ -99,7 +100,7 @@ class EpgDownloader(
                 }
 
                 stream.use { xmlStream ->
-                    parser.parseStreaming(xmlStream, onBatch = onBatch)
+                    parser.parseStreaming(xmlStream, onBatch = onBatch, onChannelIcons = onChannelIcons)
                 }
             }
         } catch (e: EpgLoadException) {

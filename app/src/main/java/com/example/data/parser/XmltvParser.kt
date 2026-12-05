@@ -76,23 +76,26 @@ class XmltvParser {
     suspend fun parseStreaming(
         inputStream: InputStream,
         batchSize: Int = DEFAULT_BATCH_SIZE,
-        onBatch: suspend (batch: List<ParsedEpgProgram>, channelDisplayNames: Map<String, List<String>>) -> Unit
+        onBatch: suspend (batch: List<ParsedEpgProgram>, channelDisplayNames: Map<String, List<String>>) -> Unit,
+        onChannelIcons: (suspend (Map<String, String>) -> Unit)? = null
     ): Map<String, List<String>> {
         val factory = XmlPullParserFactory.newInstance().apply {
             isNamespaceAware = false
         }
         val parser = factory.newPullParser()
         parser.setInput(inputStream, null)
-        return parseInternalStreaming(parser, batchSize, onBatch)
+        return parseInternalStreaming(parser, batchSize, onBatch, onChannelIcons)
     }
 
     private suspend fun parseInternalStreaming(
         parser: XmlPullParser,
         batchSize: Int,
-        onBatch: suspend (batch: List<ParsedEpgProgram>, channelDisplayNames: Map<String, List<String>>) -> Unit
+        onBatch: suspend (batch: List<ParsedEpgProgram>, channelDisplayNames: Map<String, List<String>>) -> Unit,
+        onChannelIcons: (suspend (Map<String, String>) -> Unit)? = null
     ): Map<String, List<String>> {
         val channelNames = HashMap<String, MutableList<String>>()
         val batch = ArrayList<ParsedEpgProgram>(batchSize)
+        val channelIcons = HashMap<String, String>()
 
         var currentXmltvChannelId: String? = null
         var inChannelTag = false
@@ -120,6 +123,14 @@ class XmltvParser {
                                 if (text.isNotEmpty()) {
                                     channelNames.getOrPut(currentXmltvChannelId) { ArrayList(2) }
                                         .add(text)
+                                }
+                            }
+                        }
+                        "icon" -> {
+                            if (inChannelTag && !currentXmltvChannelId.isNullOrBlank()) {
+                                val iconSrc = parser.getAttributeValue(null, "src")?.trim()
+                                if (!iconSrc.isNullOrEmpty() && !channelIcons.containsKey(currentXmltvChannelId)) {
+                                    channelIcons[currentXmltvChannelId] = iconSrc
                                 }
                             }
                         }
@@ -197,6 +208,9 @@ class XmltvParser {
             onBatch(batch.toList(), channelNames)
         }
 
+        if (channelIcons.isNotEmpty()) {
+            onChannelIcons?.invoke(channelIcons)
+        }
         return channelNames
     }
 
