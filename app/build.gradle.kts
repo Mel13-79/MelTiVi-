@@ -21,6 +21,9 @@ android {
     versionName = "1.0.11"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val buildDate = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+    buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

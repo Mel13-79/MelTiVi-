@@ -71,6 +71,7 @@ import com.example.data.local.PlaylistEntity
 import com.example.ui.components.PlaylistSettingsDialog
 import com.example.ui.screens.ChannelsScreen
 import com.example.ui.screens.PlayerScreen
+import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.TvGuideScreen
@@ -271,13 +272,8 @@ fun MelTiViApp(
                             )
                         }
                         MainTab.ABOUT -> {
-                            Text(
-                                text = stringResource(R.string.nav_about),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(32.dp)
+                            AboutScreen(
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
