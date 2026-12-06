@@ -4,11 +4,13 @@
     <string name="splash_subtitle">Личный IPTV-плеер</string>
 
     <!-- Навигация -->
-    <string name="nav_home">Общие</string>
+    <string name="nav_home">ТВ</string>
     <string name="nav_guide">Телегид</string>
     <string name="nav_playlists">Плейлисты</string>
     <string name="nav_settings">Настройки</string>
     <string name="nav_about">О программе</string>
+    <string name="nav_movies">Фильмы</string>
+    <string name="nav_series">Сериалы</string>
 
     <!-- Плейлисты -->
     <string name="playlists_title">Плейлисты</string>

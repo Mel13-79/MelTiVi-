@@ -49,6 +49,7 @@ private val SettingsSections = listOf(
 )
 
 private const val PLAYLISTS_INDEX = 1
+private const val GUIDE_INDEX = 2
 private const val ABOUT_INDEX = 8
 
 /**
@@ -58,6 +59,7 @@ private const val ABOUT_INDEX = 8
 @Composable
 fun SettingsScreen(
     onOpenPlaylists: () -> Unit,
+    onOpenGuide: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -87,6 +89,7 @@ fun SettingsScreen(
                     SettingsItem(title = title) {
                         when (index) {
                             PLAYLISTS_INDEX -> onOpenPlaylists()
+                            GUIDE_INDEX -> onOpenGuide()
                             ABOUT_INDEX -> onOpenAbout()
                             else -> opened = index
                         }

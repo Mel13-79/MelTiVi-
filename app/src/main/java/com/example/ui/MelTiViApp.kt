@@ -18,6 +18,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Settings
@@ -103,11 +109,19 @@ private enum class MainTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    HOME(R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+    HOME(R.string.nav_home, Icons.Filled.Tv, Icons.Outlined.Tv, "nav_home"),
+    MOVIES(R.string.nav_movies, Icons.Filled.Movie, Icons.Outlined.Movie, "nav_movies"),
+    SERIES(R.string.nav_series, Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary, "nav_series"),
     PLAYLISTS(R.string.nav_playlists, Icons.Filled.PlaylistPlay, Icons.Outlined.PlaylistPlay, "nav_playlists"),
     GUIDE(R.string.nav_guide, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth, "nav_guide"),
     SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings"),
     ABOUT(R.string.nav_about, Icons.Filled.Info, Icons.Outlined.Info, "nav_about")
+}
+
+/** Какой пункт меню подсвечивать: скрытые вкладки относятся к «Настройкам». */
+private fun MainTab.menuTab(): MainTab = when (this) {
+    MainTab.GUIDE, MainTab.PLAYLISTS, MainTab.ABOUT -> MainTab.SETTINGS
+    else -> this
 }
 
 /**
@@ -189,7 +203,7 @@ fun MelTiViApp(
 
                 // Нажатие Back на второстепенных вкладках возвращает на «Общие»
                 BackHandler(enabled = selectedTab != MainTab.HOME && playlists.isNotEmpty()) {
-                    selectedTab = MainTab.HOME
+                    selectedTab = if (selectedTab == MainTab.GUIDE || selectedTab == MainTab.PLAYLISTS || selectedTab == MainTab.ABOUT) MainTab.SETTINGS else MainTab.HOME
                 }
 
                 val openChannelInPlayer: (ChannelEntity, List<ChannelEntity>) -> Unit = { ch, queue ->
@@ -262,9 +276,20 @@ fun MelTiViApp(
                                 onClearError = viewModel::clearError
                             )
                         }
+                        MainTab.MOVIES, MainTab.SERIES -> {
+                            Text(
+                                text = stringResource(selectedTab.labelRes) + ": раздел в разработке",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = TextPrimary,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(32.dp)
+                            )
+                        }
                         MainTab.SETTINGS -> {
                             SettingsScreen(
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
+                                onOpenGuide = { selectedTab = MainTab.GUIDE },
                                 onOpenAbout = { selectedTab = MainTab.ABOUT },
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -313,13 +338,7 @@ fun MelTiViApp(
                     }
                 } else {
                     // Телефонный режим: нижняя панель навигации Material 3
-                    val phoneTabs = listOf(
-                        MainTab.HOME,
-                        MainTab.GUIDE,
-                        MainTab.PLAYLISTS,
-                        MainTab.SETTINGS,
-                        MainTab.ABOUT
-                    )
+                    val phoneTabs = listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES, MainTab.SETTINGS)
                     Scaffold(
                         containerColor = ObsidianBg,
                         contentWindowInsets = WindowInsets.safeDrawing,
@@ -339,7 +358,7 @@ fun MelTiViApp(
                                 tonalElevation = 4.dp
                             ) {
                                 phoneTabs.forEach { tab ->
-                                    val isSelected = selectedTab == tab
+                                    val isSelected = selectedTab.menuTab() == tab
                                     NavigationBarItem(
                                         selected = isSelected,
                                         onClick = { selectedTab = tab },
@@ -458,8 +477,8 @@ private fun TvNavigationRail(
             }
         }
     ) {
-        MainTab.entries.forEach { tab ->
-            val isSelected = selectedTab == tab
+        listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES, MainTab.SETTINGS).forEach { tab ->
+            val isSelected = selectedTab.menuTab() == tab
             NavigationRailItem(
                 selected = isSelected,
                 onClick = { onTabSelected(tab) },
