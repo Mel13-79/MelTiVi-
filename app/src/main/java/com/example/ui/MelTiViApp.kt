@@ -78,6 +78,12 @@ import com.example.ui.components.PlaylistSettingsDialog
 import com.example.ui.screens.ChannelsScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.AboutScreen
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SplashScreen
@@ -445,67 +451,94 @@ private fun TvNavigationRail(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit
 ) {
-    NavigationRail(
-        containerColor = ObsidianSurface,
+    val current = selectedTab.menuTab()
+    Column(
         modifier = Modifier
             .fillMaxHeight()
-            .width(96.dp)
-            .padding(vertical = 16.dp),
-        header = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(28.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(WarmOrange)
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = TextPrimary)) { append("Mel") }
-                        withStyle(SpanStyle(color = WarmOrange)) { append("TiVi") }
-                    },
-                    fontFamily = DisplayFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-            }
-        }
+            .width(220.dp)
+            .background(ObsidianSurface)
+            .padding(horizontal = 12.dp, vertical = 20.dp)
     ) {
-        listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES, MainTab.SETTINGS).forEach { tab ->
-            val isSelected = selectedTab.menuTab() == tab
-            NavigationRailItem(
-                selected = isSelected,
-                onClick = { onTabSelected(tab) },
-                icon = {
-                    Icon(
-                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = stringResource(tab.labelRes)
-                    )
-                },
-                label = {
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = WarmOrange,
-                    selectedTextColor = WarmOrange,
-                    indicatorColor = WarmOrangeSoft,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
-                ),
-                modifier = Modifier
-                    .padding(vertical = 4.dp)
-                    .testTag(tab.testTag)
-            )
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = TextPrimary)) { append("Mel") }
+                withStyle(SpanStyle(color = WarmOrange)) { append("TiVi") }
+            },
+            fontFamily = DisplayFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 26.sp,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 24.dp)
+        )
+        TvMenuItem(
+            icon = Icons.Filled.Search,
+            label = "Поиск",
+            selected = false,
+            tag = "nav_search"
+        ) { onTabSelected(MainTab.HOME) }
+        listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES).forEach { tab ->
+            TvMenuItem(
+                icon = if (current == tab) tab.selectedIcon else tab.unselectedIcon,
+                label = stringResource(tab.labelRes),
+                selected = current == tab,
+                tag = tab.testTag
+            ) { onTabSelected(tab) }
         }
+        Spacer(modifier = Modifier.weight(1f))
+        TvMenuItem(
+            icon = if (current == MainTab.SETTINGS) MainTab.SETTINGS.selectedIcon else MainTab.SETTINGS.unselectedIcon,
+            label = stringResource(MainTab.SETTINGS.labelRes),
+            selected = current == MainTab.SETTINGS,
+            tag = MainTab.SETTINGS.testTag
+        ) { onTabSelected(MainTab.SETTINGS) }
+    }
+}
+
+/** Пункт левого меню в стиле TiviMate: значок и название в ряд, заливка при фокусе пульта. */
+@Composable
+private fun TvMenuItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val contentColor = when {
+        focused -> ObsidianBg
+        selected -> WarmOrange
+        else -> TextSecondary
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                when {
+                    focused -> WarmOrange
+                    selected -> WarmOrangeSoft
+                    else -> Color.Transparent
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = contentColor,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
     }
 }
