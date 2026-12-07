@@ -10,15 +10,11 @@ import com.example.R
 
 // Локально встроенные шрифты с поддержкой кириллицы
 val DisplayFontFamily = FontFamily(
-    Font(R.font.montserrat, FontWeight.Normal),
-    Font(R.font.montserrat, FontWeight.SemiBold),
-    Font(R.font.montserrat, FontWeight.Bold)
+    Font(R.font.futura_round, FontWeight.Normal)
 )
 
 val BodyFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold)
+    Font(R.font.futura_round, FontWeight.Normal)
 )
 
 val MelTiViTypography = Typography(
