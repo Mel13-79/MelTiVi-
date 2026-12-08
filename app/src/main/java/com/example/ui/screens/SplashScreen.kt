@@ -83,7 +83,7 @@ fun SplashScreen(
     ) {
         // Атмосферный фоновый градиент с лёгким тёплым свечением
         Image(
-            painter = painterResource(id = R.drawable.meltivi_tv_banner_1794695673965),
+            painter = painterResource(id = R.drawable.splash_bg),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

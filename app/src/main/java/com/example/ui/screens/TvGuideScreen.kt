@@ -59,10 +59,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -117,6 +124,7 @@ fun TvGuideScreen(
     modifier: Modifier = Modifier
 ) {
     val uiMode = LocalAppUiMode.current
+    val focusManager = LocalFocusManager.current
     var selectedProgramPair by remember { mutableStateOf<Pair<ChannelEntity, EpgProgramEntity>?>(null) }
 
     if (activePlaylist == null) {
@@ -372,7 +380,25 @@ fun TvGuideScreen(
                     onValueChange = { searchQuery = it },
                     singleLine = true,
                     placeholder = { Text("Поиск канала") },
-                    modifier = Modifier.width(if (uiMode == AppUiMode.TvUi) 260.dp else 160.dp)
+                    modifier = Modifier
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                when (event.key) {
+                                    Key.DirectionDown -> {
+                                        focusManager.moveFocus(FocusDirection.Down)
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        focusManager.moveFocus(FocusDirection.Up)
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            } else {
+                                false
+                            }
+                        }
+                        .width(if (uiMode == AppUiMode.TvUi) 260.dp else 160.dp)
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

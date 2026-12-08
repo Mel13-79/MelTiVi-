@@ -63,9 +63,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -200,6 +206,8 @@ private fun TvChannelsContent(
     onToggleFavorite: (ChannelEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+
     // Состояние выбранной категории (по умолчанию первая группа)
     var selectedTvGroupId by rememberSaveable(activePlaylist.id) {
         mutableStateOf(groupedSections.firstOrNull()?.groupId ?: -1L)
@@ -425,6 +433,23 @@ private fun TvChannelsContent(
                             unfocusedContainerColor = CardSurface
                         ),
                         modifier = Modifier
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown) {
+                                    when (event.key) {
+                                        Key.DirectionDown -> {
+                                            focusManager.moveFocus(FocusDirection.Down)
+                                            true
+                                        }
+                                        Key.DirectionUp -> {
+                                            focusManager.moveFocus(FocusDirection.Up)
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else {
+                                    false
+                                }
+                            }
                             .fillMaxWidth()
                             .padding(start = 20.dp, end = 20.dp)
                             .focusRequester(searchFocusRequester)

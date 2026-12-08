@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H = 640, 360
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BANNER = os.path.join(ROOT, "app/src/main/res/drawable/meltivi_tv_banner_1794695673965.png")
+SPLASH_BG = os.path.join(ROOT, "app/src/main/res/drawable/splash_bg.png")
 ICON = os.path.join(ROOT, "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
 FONT = os.path.join(ROOT, "app/src/main/res/font/futura_round.ttf")
 
@@ -89,6 +90,10 @@ add_glow(canvas, 170, 180, 300, TEAL, 0.22)      # свечение вокруг
 add_glow(canvas, 470, 90, 320, TEAL, 0.10)       # лёгкий свет справа сверху
 canvas = canvas.convert("RGBA")
 
+# Промежуточный результат: только градиент и свечение, без иконки и текста.
+# Используется как фон сплэш-экрана (SplashScreen.kt).
+canvas.convert("RGB").save(SPLASH_BG, "PNG", optimize=True)
+
 # ---------- Логотип ----------
 icon_size = 200
 icon_x, icon_y = 48, (H - icon_size) // 2
@@ -146,3 +151,4 @@ canvas = Image.alpha_composite(canvas, layer)
 # ---------- Сохранение ----------
 canvas.convert("RGB").save(BANNER, "PNG", optimize=True)
 print("saved", BANNER, os.path.getsize(BANNER), "bytes")
+print("saved", SPLASH_BG, os.path.getsize(SPLASH_BG), "bytes")
