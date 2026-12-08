@@ -208,10 +208,11 @@ private fun TvChannelsContent(
     var focusedChannelIndex by remember(activePlaylist.id) { mutableStateOf(0) }
     var currentTime by remember { mutableStateOf(RussianFormatters.formatShortTime()) }
     val searchFocusRequester = remember { FocusRequester() }
+    val firstCategoryFocusRequester = remember { FocusRequester() }
     val categoryListState = rememberLazyListState()
     val channelListState = rememberLazyListState()
     var initialScrollDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
-    var initialFocusDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
+    var initialCategoryFocusDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
 
     // Обновляем 24-часовые часы на ТВ-экране
     LaunchedEffect(Unit) {
@@ -241,6 +242,17 @@ private fun TvChannelsContent(
         if (focusedChannelIndex >= currentGroupChannels.size) {
             focusedChannelIndex = maxOf(0, currentGroupChannels.size - 1)
         }
+    }
+
+    // При открытии фокусируем первую категорию, а не канал
+    LaunchedEffect(displaySections, showSearchBar) {
+        if (showSearchBar || displaySections.isEmpty() || initialCategoryFocusDone) {
+            return@LaunchedEffect
+        }
+        categoryListState.scrollToItem(0)
+        delay(60)
+        runCatching { firstCategoryFocusRequester.requestFocus() }
+        initialCategoryFocusDone = true
     }
 
     // Канал для предпросмотра: фокусированный в центральном списке
@@ -314,11 +326,14 @@ private fun TvChannelsContent(
                     ) { section ->
                         val isSelected = section.groupId == selectedTvGroupId
                         val groupFocusRequester = remember { FocusRequester() }
+                        val isFirstSection = section.groupId == displaySections.firstOrNull()?.groupId
 
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(groupFocusRequester)
+                                .focusRequester(
+                                    if (isFirstSection) firstCategoryFocusRequester else groupFocusRequester
+                                )
                                 .onFocusChanged { if (it.isFocused) selectedTvGroupId = section.groupId }
                                 .focusable()
                                 .focusProperties { left = FocusRequester.Cancel }
@@ -449,13 +464,6 @@ private fun TvChannelsContent(
                             val isLastWatched = channel.id == lastWatchedChannel?.id
                             val channelFocusRequester = remember { FocusRequester() }
 
-                            LaunchedEffect(initialFocusDone, index) {
-                                if (!initialFocusDone && index == focusedChannelIndex) {
-                                    runCatching { channelFocusRequester.requestFocus() }
-                                    initialFocusDone = true
-                                }
-                            }
-
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -526,7 +534,10 @@ private fun TvChannelsContent(
             modifier = Modifier
                 .weight(0.55f)
                 .fillMaxHeight()
-                .focusProperties { enter = { FocusRequester.Cancel } }
+                .focusProperties {
+                    canFocus = false
+                    enter = { FocusRequester.Cancel }
+                }
         ) {
             // --- ПРЕДПРОСМОТР ---
             Box(
