@@ -1,31 +1,32 @@
-# AGENTS.md — памятка для ИИ-агента в репозитории MelTiVi
+# MelTiVi: правила для агента
 
-## Стек
-- Kotlin 2.2.10, Jetpack Compose (Material 3), Room 2.7.0, Coil 2.7.0, Media3/ExoPlayer
-- AGP 9.1.1, Gradle 9.9.x (Kotlin DSL), KSP 2.2.10-2.0.2
-- Репозиторий: Mel13-79/MelTiVi- . Рабочая ветка: my-changes. Локальная сборка APK НЕВОЗМОЖНА (нет Android SDK).
-- Сборка только в GitHub Actions: Actions → Build APK → Run workflow → ветка my-changes.
+## Проект
+- Android IPTV-плеер MelTiVi: Kotlin, Jetpack Compose (Material 3), Room, Coil, Media-плеер.
+- Репозиторий Mel13-79/MelTiVi- (с дефисом на конце), отдельный от TiViport.
+- Рабочая ветка: my-changes. В main не сливать без прямого слова пользователя.
+- Версия приложения в app/build.gradle.kts (versionCode, versionName).
 
-## Правила работы с кодом
-- Перед правкой смотри реальный код через grep -n / sed -n. Никаких догадок.
-- Правки — через python3 heredoc с проверкой assert (фрагмент должен найтись РОВНО один раз).
-- После правки: git diff --stat и git --no-pager diff <файл>. Проверь, что изменилось ровно то, что нужно.
-- Версия в app/build.gradle.kts поднимается ТОЛЬКО с явного разрешения пользователя.
-- Новые зависимости в gradle/libs.versions.toml добавляются ТОЛЬКО с разрешения.
-- Коммиты на русском, формат: Область: что сделано (vX.Y.Z).
+## Структура
+- Код: app/src/main/java/com/example/ (ui: screens, components, theme, viewmodel; data: local, network, parser, repository; player).
+- Цвета только в ui/theme/Color.kt (названия WarmOrange и т.п. исторические, значения бирюзовые). Фон: ui/theme/Backdrop.kt.
+- Шрифт: res/font/futura_round.ttf (Futura Round, пробел в файле исправлен).
 
-## Не трогать
-- *.keystore, keystore-base64.txt в корне (не должны попасть в git; они в .gitignore).
-- Блок signingConfigs в app/build.gradle.kts (настроен через GitHub Secrets).
-- Флаг android.disallowKotlinSourceSets в gradle.properties (нужен для KSP).
-- .github/workflows/*.yml без явного разрешения.
+## Среда
+- Android SDK нет. Локально ничего не собираем и не запускаем.
+- Сборка: GitHub Actions, workflow Build APK, запускает пользователь вручную на сайте (ветка my-changes). Результат: app-debug.
+- Пользователь работает с телефона, Termux, оболочка fish. Команды давать по одной, каждую начинать с clear; и писать в отдельном блоке.
 
-## Стиль
-- package com.example.*; Composable-функции — в ui/screens и ui/components.
-- Цвета — только из ui/theme/Color.kt (WarmOrange, ObsidianBg и др.; названия сохранены, значения бирюзовые).
-- Текст в UI — через stringResource(R.string.*), строки в res/values/strings.xml.
+## Порядок работы
+1. Сначала диагностика: читать код (grep, sed -n), любое предположение называть догадкой и проверять.
+2. Идти по цепочке данных: экран, ViewModel, репозиторий, DAO. Использовать уже существующие методы.
+3. Правки маленьким Python-скриптом с assert: каждый фрагмент должен найтись ровно один раз, иначе ничего не писать. Менять только нужные файлы, без улучшений заодно.
+4. После правки: git diff --stat, сверить файлы и число строк с ожидаемым.
+5. Коммит и пуш только в my-changes.
+6. Задача закрыта только после подтверждения пользователем на устройстве (телефон, ТВ-бокс).
 
-## Ловушки
-- В Compose нельзя padding(horizontal=, bottom=) — только start/end/top/bottom.
-- При изменении сигнатуры функции искать ВСЕ вызовы через grep -rn "имя_функции(".
-- В build.gradle.kts нельзя java.util.* внутри блока android{} — импорты вверху файла.
+## Запрещено
+- Трогать *.keystore, keystore-base64.txt, .env*, любые секреты и .github/workflows без просьбы.
+- Коммитить ключи; делать git add . без проверки git status.
+- Пушить в main, удалять ветки, делать force push.
+- Менять версию приложения без просьбы (поднимается только перед важной сборкой).
+- Переписывать файлы целиком и добавлять библиотеки без согласования.
