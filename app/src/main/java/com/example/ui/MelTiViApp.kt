@@ -50,6 +50,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +84,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.PlaylistsScreen
@@ -178,6 +181,7 @@ fun MelTiViApp(
             composable<MainRoute> {
                 val snackbarHostState = remember { SnackbarHostState() }
                 var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+                var settingsIndex by rememberSaveable { mutableIntStateOf(-1) }
                 var initialTabResolved by rememberSaveable { mutableStateOf(false) }
                 var settingsTargetPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
 
@@ -296,6 +300,8 @@ fun MelTiViApp(
                             SettingsScreen(
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
                                 onOpenGuide = { selectedTab = MainTab.GUIDE },
+                                lastIndex = settingsIndex,
+                                onLastIndexChange = { settingsIndex = it },
                                 onOpenAbout = { selectedTab = MainTab.ABOUT },
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -310,6 +316,19 @@ fun MelTiViApp(
 
                 if (uiMode == AppUiMode.TvUi) {
                     // ТВ-режим: левая боковая панель навигации (Leanback-стиль)
+                    val menuRequesters = remember {
+                        mapOf(
+                            MainTab.HOME to FocusRequester(),
+                            MainTab.MOVIES to FocusRequester(),
+                            MainTab.SERIES to FocusRequester(),
+                            MainTab.SETTINGS to FocusRequester()
+                        )
+                    }
+                    var menuHasFocus by remember { mutableStateOf(false) }
+                    // Back из содержимого возвращает курсор в левое меню на пункт текущего раздела
+                    BackHandler(enabled = !menuHasFocus && selectedTab.menuTab() == selectedTab) {
+                        runCatching { menuRequesters[selectedTab.menuTab()]?.requestFocus() }
+                    }
                     Scaffold(
                         containerColor = ObsidianBg,
                         contentWindowInsets = WindowInsets.safeDrawing,
@@ -333,8 +352,11 @@ fun MelTiViApp(
                             TvNavigationRail(
                                 selectedTab = selectedTab,
                                 onTabSelected = { tab ->
+                                    settingsIndex = -1
                                     selectedTab = tab
-                                }
+                                },
+                                requesters = menuRequesters,
+                                onMenuFocusChange = { menuHasFocus = it }
                             )
 
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -449,13 +471,16 @@ fun MelTiViApp(
 @Composable
 private fun TvNavigationRail(
     selectedTab: MainTab,
-    onTabSelected: (MainTab) -> Unit
+    onTabSelected: (MainTab) -> Unit,
+    requesters: Map<MainTab, FocusRequester>,
+    onMenuFocusChange: (Boolean) -> Unit
 ) {
     val current = selectedTab.menuTab()
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .width(220.dp)
+            .onFocusChanged { onMenuFocusChange(it.hasFocus) }
             .background(ObsidianSurface)
             .padding(horizontal = 12.dp, vertical = 20.dp)
     ) {
@@ -480,7 +505,8 @@ private fun TvNavigationRail(
                 icon = if (current == tab) tab.selectedIcon else tab.unselectedIcon,
                 label = stringResource(tab.labelRes),
                 selected = current == tab,
-                tag = tab.testTag
+                tag = tab.testTag,
+                focusRequester = requesters[tab]
             ) { onTabSelected(tab) }
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -488,7 +514,8 @@ private fun TvNavigationRail(
             icon = if (current == MainTab.SETTINGS) MainTab.SETTINGS.selectedIcon else MainTab.SETTINGS.unselectedIcon,
             label = stringResource(MainTab.SETTINGS.labelRes),
             selected = current == MainTab.SETTINGS,
-            tag = MainTab.SETTINGS.testTag
+            tag = MainTab.SETTINGS.testTag,
+            focusRequester = requesters[MainTab.SETTINGS]
         ) { onTabSelected(MainTab.SETTINGS) }
     }
 }
@@ -500,6 +527,7 @@ private fun TvMenuItem(
     label: String,
     selected: Boolean,
     tag: String,
+    focusRequester: FocusRequester? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -520,6 +548,7 @@ private fun TvMenuItem(
                     else -> Color.Transparent
                 }
             )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)

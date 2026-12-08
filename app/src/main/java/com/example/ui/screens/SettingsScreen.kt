@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +65,20 @@ fun SettingsScreen(
     onOpenPlaylists: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenAbout: () -> Unit,
+    lastIndex: Int,
+    onLastIndexChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var opened by rememberSaveable { mutableIntStateOf(-1) }
+    val itemRequesters = remember { List(SettingsSections.size) { FocusRequester() } }
+
+    // Курсор возвращается на раздел, из которого вышли
+    LaunchedEffect(opened) {
+        if (opened < 0 && lastIndex in itemRequesters.indices) {
+            delay(80)
+            runCatching { itemRequesters[lastIndex].requestFocus() }
+        }
+    }
 
     BackHandler(enabled = opened >= 0) { opened = -1 }
 
@@ -86,7 +101,8 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(SettingsSections) { index, title ->
-                    SettingsItem(title = title) {
+                    SettingsItem(title = title, focusRequester = itemRequesters[index]) {
+                        onLastIndexChange(index)
                         when (index) {
                             PLAYLISTS_INDEX -> onOpenPlaylists()
                             GUIDE_INDEX -> onOpenGuide()
@@ -113,13 +129,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsItem(title: String, onClick: () -> Unit) {
+private fun SettingsItem(title: String, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (focused) WarmOrange else Color.Transparent)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 16.dp),
