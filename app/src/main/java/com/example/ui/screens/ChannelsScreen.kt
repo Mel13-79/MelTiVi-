@@ -325,7 +325,7 @@ private fun TvChannelsContent(
                                 .testTag("group_item_${section.groupId}"),
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
-                            border = if (isSelected) BorderStroke(2.dp, WarmOrange) else BorderStroke(1.dp, OutlineSubtle),
+                            border = if (isSelected) BorderStroke(2.dp, WarmOrange) else null,
                             tonalElevation = if (isSelected) 2.dp else 0.dp
                         ) {
                             Text(
@@ -467,7 +467,7 @@ private fun TvChannelsContent(
                                     .testTag("channel_item_${channel.id}"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (isFocused) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
-                                border = if (isFocused) BorderStroke(2.dp, WarmOrange) else BorderStroke(1.dp, OutlineSubtle.copy(alpha = 0.5f)),
+                                border = if (isFocused) BorderStroke(2.dp, WarmOrange) else null,
                                 tonalElevation = if (isFocused) 2.dp else 0.dp
                             ) {
                                 Row(
