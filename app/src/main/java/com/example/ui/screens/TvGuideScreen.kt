@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -155,6 +159,19 @@ fun TvGuideScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val refreshFocusRequester = remember { FocusRequester() }
+
+    var selectedGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val groupNames = remember(channels) {
+        channels.map { it.groupName }.filter { it.isNotBlank() }.distinct()
+    }
+    val visibleChannels = remember(channels, selectedGroup, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        channels.filter { ch ->
+            (selectedGroup == null || ch.groupName == selectedGroup) &&
+                (q.isEmpty() || ch.name.lowercase().contains(q))
+        }
+    }
 
     val nowOffsetDp = remember(currentTimeMs, windowStartMs, dpPerMinute) {
         val minutesFromStart = ((currentTimeMs - windowStartMs).toFloat() / 60_000f)
@@ -342,6 +359,33 @@ fun TvGuideScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            // Фильтры телегида: поиск по названию и категории
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (uiMode == AppUiMode.TvUi) 32.dp else 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    placeholder = { Text("Поиск канала") },
+                    modifier = Modifier.width(if (uiMode == AppUiMode.TvUi) 260.dp else 160.dp)
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    item { GuideFilterChip("Все", selectedGroup == null) { selectedGroup = null } }
+                    items(groupNames) { name ->
+                        GuideFilterChip(name, selectedGroup == name) { selectedGroup = name }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+
             // Шапка временной шкалы + закреплённый заголовок колонки каналов
             TimeAxisHeaderRow(
                 channelColWidth = channelColWidth,
@@ -363,7 +407,7 @@ fun TvGuideScreen(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(
-                    items = channels,
+                    items = visibleChannels,
                     key = { it.id }
                 ) { channel ->
                     val channelPrograms = remember(epgProgramsByChannel[channel.id], windowStartMs, windowEndMs) {
@@ -1026,4 +1070,31 @@ private fun floorToHalfHour(timeMs: Long): Long {
         set(Calendar.MILLISECOND, 0)
     }
     return calendar.timeInMillis
+}
+
+/** Пункт фильтра телегида: заливка при фокусе пульта, мягкая подсветка у выбранного. */
+@Composable
+private fun GuideFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    focused -> WarmOrange
+                    selected -> WarmOrangeSoft
+                    else -> Color.Transparent
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (focused) ObsidianBg else if (selected) WarmOrange else TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
 }
