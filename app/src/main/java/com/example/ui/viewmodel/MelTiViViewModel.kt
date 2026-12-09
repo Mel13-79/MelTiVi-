@@ -16,6 +16,9 @@ import com.example.data.network.EpgLoadException
 import com.example.data.network.PlaylistDownloader
 import com.example.data.network.PlaylistLoadException
 import com.example.data.repository.IptvRepository
+import com.example.data.repository.ThemeMode
+import com.example.data.repository.ThemeSettings
+import com.example.data.repository.ThemeSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -74,6 +77,7 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
 
     private val database = MelTiViDatabase.getInstance(application)
     private val preferences = PlaybackPreferences(application)
+    private val themeSettingsRepository = ThemeSettingsRepository(application)
     private val downloader = PlaylistDownloader(application)
     private val epgDownloader = EpgDownloader(application)
     private val repository = IptvRepository(
@@ -89,6 +93,12 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
 
     private val lastPlaybackState = repository.lastPlaybackState
         .stateIn(viewModelScope, SharingStarted.Eagerly, LastPlaybackState())
+
+    /**
+     * Настройки внешнего вида (тема и прозрачность интерфейса).
+     */
+    val themeSettings: StateFlow<ThemeSettings> = themeSettingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSettings())
 
     private val _selectedPlaylistId = MutableStateFlow<Long?>(null)
 
@@ -458,6 +468,24 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             repository.saveLastChannel(nextChannel.playlistId, nextChannel.id)
         }
         return nextChannel
+    }
+
+    /**
+     * Переключает тему оформления и сохраняет выбор в DataStore.
+     */
+    fun updateThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            themeSettingsRepository.saveThemeMode(mode)
+        }
+    }
+
+    /**
+     * Задаёт прозрачность интерфейса (0.2f .. 1.0f) и сохраняет значение в DataStore.
+     */
+    fun updateTransparency(value: Float) {
+        viewModelScope.launch {
+            themeSettingsRepository.saveTransparency(value)
+        }
     }
 
     fun clearError() {

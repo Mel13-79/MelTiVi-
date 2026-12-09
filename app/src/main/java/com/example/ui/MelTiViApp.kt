@@ -162,6 +162,7 @@ fun MelTiViApp(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val infoMessage by viewModel.infoMessage.collectAsStateWithLifecycle()
     val currentPlayingChannel by viewModel.currentPlayingChannel.collectAsStateWithLifecycle()
+    val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalAppUiMode provides uiMode) {
         NavHost(
@@ -298,6 +299,9 @@ fun MelTiViApp(
                         }
                         MainTab.SETTINGS -> {
                             SettingsScreen(
+                                themeSettings = themeSettings,
+                                onThemeModeChange = viewModel::updateThemeMode,
+                                onTransparencyChange = viewModel::updateTransparency,
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
                                 onOpenGuide = { selectedTab = MainTab.GUIDE },
                                 lastIndex = settingsIndex,
