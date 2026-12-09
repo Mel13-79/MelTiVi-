@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -334,7 +335,8 @@ fun MelTiViApp(
                         runCatching { menuRequesters[selectedTab.menuTab()]?.requestFocus() }
                     }
                     Scaffold(
-                        containerColor = ObsidianBg,
+                        // Чёрная подложка: сквозь полупрозрачный интерфейс не должно просвечивать окно Activity
+                        containerColor = Color.Black,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         snackbarHost = {
                             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -350,6 +352,7 @@ fun MelTiViApp(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .graphicsLayer { alpha = themeSettings.transparency }
                                 .meltiviBackdrop()
                                 .padding(innerPadding)
                         ) {
@@ -372,7 +375,8 @@ fun MelTiViApp(
                     // Телефонный режим: нижняя панель навигации Material 3
                     val phoneTabs = listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES, MainTab.SETTINGS)
                     Scaffold(
-                        containerColor = ObsidianBg,
+                        // Чёрная подложка: сквозь полупрозрачный интерфейс не должно просвечивать окно Activity
+                        containerColor = Color.Black,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         snackbarHost = {
                             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -423,6 +427,7 @@ fun MelTiViApp(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .graphicsLayer { alpha = themeSettings.transparency }
                                 .meltiviBackdrop()
                                 .padding(innerPadding)
                         ) {
