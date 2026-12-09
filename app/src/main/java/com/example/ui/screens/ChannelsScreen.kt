@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,7 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,7 +84,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.ChannelEntity
 import com.example.data.local.ChannelGroupEntity
@@ -91,10 +91,8 @@ import com.example.data.local.EpgProgramEntity
 import com.example.data.local.PlaylistEntity
 import com.example.ui.AppUiMode
 import com.example.ui.LocalAppUiMode
-import com.example.ui.components.ChannelEpgCompactBlock
 import com.example.ui.components.ChannelLogo
 import com.example.ui.components.PhoneChannelCard
-import com.example.ui.components.TvChannelCard
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.FavoriteGold
@@ -105,6 +103,7 @@ import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WarmOrange
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
@@ -126,6 +125,7 @@ fun ChannelsScreen(
     filteredChannels: List<ChannelEntity>,
     groupedSections: List<ChannelGroupSection>,
     channelNowNextMap: Map<Long, ChannelNowNext>,
+    epgProgramsByChannel: Map<Long, List<EpgProgramEntity>>,
     currentTimeMs: Long,
     lastWatchedChannel: ChannelEntity?,
     selectedGroupId: Long?,
@@ -157,6 +157,7 @@ fun ChannelsScreen(
             groupedSections = groupedSections,
             filteredChannels = filteredChannels,
             channelNowNextMap = channelNowNextMap,
+            epgProgramsByChannel = epgProgramsByChannel,
             currentTimeMs = currentTimeMs,
             lastWatchedChannel = lastWatchedChannel,
             searchQuery = searchQuery,
@@ -199,6 +200,7 @@ private fun TvChannelsContent(
     groupedSections: List<ChannelGroupSection>,
     filteredChannels: List<ChannelEntity>,
     channelNowNextMap: Map<Long, ChannelNowNext>,
+    epgProgramsByChannel: Map<Long, List<EpgProgramEntity>>,
     currentTimeMs: Long,
     lastWatchedChannel: ChannelEntity?,
     searchQuery: String,
@@ -218,21 +220,16 @@ private fun TvChannelsContent(
     }
     // Индекс фокусированного канала в центральном списке
     var focusedChannelIndex by remember(activePlaylist.id) { mutableStateOf(0) }
-    var currentTime by remember { mutableStateOf(RussianFormatters.formatShortTime()) }
     val searchFocusRequester = remember { FocusRequester() }
     val firstCategoryFocusRequester = remember { FocusRequester() }
+    // Фокус для сетки EPG: вправо из списка каналов переводит курсор сюда
+    val epgFocusRequester = remember { FocusRequester() }
+    // Requester'ы каналов по id: из EPG по «влево» возвращаемся на текущий канал
+    val channelFocusRequesters = remember(activePlaylist.id) { mutableMapOf<Long, FocusRequester>() }
     val categoryListState = rememberLazyListState()
     val channelListState = rememberLazyListState()
     var initialScrollDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
     var initialCategoryFocusDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
-
-    // Обновляем 24-часовые часы на ТВ-экране
-    LaunchedEffect(Unit) {
-        while (true) {
-            currentTime = RussianFormatters.formatShortTime()
-            delay(30_000L)
-        }
-    }
 
     // Если поиск активен — фильтруем каналы во всех группах
     val displaySections = if (searchQuery.isNotBlank()) {
@@ -304,243 +301,255 @@ private fun TvChannelsContent(
         modifier = modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // ========== ЛЕВАЯ ЧАСТЬ (~45%): Row[Категории | Каналы] ==========
-        Row(
+        // ========== КАТЕГОРИИ (20%) ==========
+        Column(
             modifier = Modifier
-                .weight(0.45f, fill = false)
+                .weight(0.20f)
                 .fillMaxHeight()
                 .background(ObsidianSurface.copy(alpha = panelAlpha))
+                .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
         ) {
-            // --- КОЛОНКА КАТЕГОРИЙ (20% от левой части) ---
-            Column(
+            Text(
+                text = stringResource(R.string.channels_categories_title),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = WarmOrange,
+                    fontWeight = FontWeight.Bold
+                ),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            )
+
+            LazyColumn(
+                state = categoryListState,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
                 modifier = Modifier
-                    .weight(0.2f, fill = false)
-                    .fillMaxHeight()
-                    .padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.Top,
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                items(items = displaySections, key = { it.groupId }) { section ->
+                    val isSelected = section.groupId == selectedTvGroupId
+                    val groupFocusRequester = remember { FocusRequester() }
+                    val isFirstSection = section.groupId == displaySections.firstOrNull()?.groupId
+                    var isFocused by remember { mutableStateOf(false) }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(
+                                if (isFirstSection) firstCategoryFocusRequester else groupFocusRequester
+                            )
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) selectedTvGroupId = section.groupId
+                            }
+                            .focusable()
+                            .focusProperties { left = FocusRequester.Cancel }
+                            .testTag("group_item_${section.groupId}"),
+                        shape = RoundedCornerShape(6.dp),
+                        color = when {
+                            isFocused -> WarmOrange.copy(alpha = 0.85f)
+                            isSelected -> WarmOrangeSoft.copy(alpha = 0.28f)
+                            else -> Color.Transparent
+                        }
+                    ) {
+                        Text(
+                            text = section.groupName,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = when {
+                                    isFocused -> ObsidianBg
+                                    isSelected -> WarmOrange
+                                    else -> TextSecondary
+                                },
+                                fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // ========== КАНАЛЫ (30%) ==========
+        Column(
+            modifier = Modifier
+                .weight(0.30f)
+                .fillMaxHeight()
+                .background(ObsidianSurface.copy(alpha = panelAlpha))
+                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.channels_categories_title),
-                    style = MaterialTheme.typography.titleMedium.copy(color = WarmOrange, fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    text = displaySections.firstOrNull { it.groupId == selectedTvGroupId }?.groupName ?: "",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        color = WarmOrange,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                Text(
+                    text = stringResource(R.string.playlists_channels_count, currentGroupChannels.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
 
+            if (showSearchBar) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = WarmOrange
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.channels_search_clear)
+                                )
+                            }
+                        }
+                    },
+                    placeholder = { Text(stringResource(R.string.channels_search_hint)) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = WarmOrange,
+                        unfocusedBorderColor = OutlineSubtle,
+                        focusedContainerColor = CardSurfaceSemi,
+                        unfocusedContainerColor = CardSurfaceSemi
+                    ),
+                    modifier = Modifier
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                when (event.key) {
+                                    Key.DirectionDown -> {
+                                        focusManager.moveFocus(FocusDirection.Down)
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        focusManager.moveFocus(FocusDirection.Up)
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            } else {
+                                false
+                            }
+                        }
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                        .focusRequester(searchFocusRequester)
+                        .testTag("tv_search_input")
+                )
+            }
+
+            if (currentGroupChannels.isEmpty()) {
+                EmptyChannelsState(
+                    title = if (searchQuery.isNotBlank()) {
+                        stringResource(R.string.channels_search_empty, searchQuery)
+                    } else {
+                        stringResource(R.string.channels_empty_title)
+                    },
+                    subtitle = "",
+                    buttonText = if (searchQuery.isNotBlank()) stringResource(R.string.channels_search_clear) else null,
+                    onActionClick = { onSearchQueryChange("") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 12.dp)
+                )
+            } else {
                 LazyColumn(
-                    state = categoryListState,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.fillMaxSize()
+                    state = channelListState,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
                 ) {
-                    items(
-                        items = displaySections,
-                        key = { it.groupId }
-                    ) { section ->
-                        val isSelected = section.groupId == selectedTvGroupId
-                        val groupFocusRequester = remember { FocusRequester() }
-                        val isFirstSection = section.groupId == displaySections.firstOrNull()?.groupId
+                    items(items = currentGroupChannels, key = { it.id }) { channel ->
+                        val index = currentGroupChannels.indexOfFirst { it.id == channel.id }
+                        val isFocused = index == focusedChannelIndex
+                        val channelFocusRequester = remember(channel.id) { FocusRequester() }
+                        var hasFocus by remember { mutableStateOf(false) }
+
+                        // Регистрируем requester канала, чтобы из EPG можно было вернуться влево
+                        SideEffect {
+                            channelFocusRequesters[channel.id] = channelFocusRequester
+                        }
 
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(
-                                    if (isFirstSection) firstCategoryFocusRequester else groupFocusRequester
-                                )
-                                .onFocusChanged { if (it.isFocused) selectedTvGroupId = section.groupId }
+                                .focusRequester(channelFocusRequester)
+                                .onFocusChanged {
+                                    hasFocus = it.isFocused
+                                    // Смена фокуса сразу обновляет превью и сетку EPG справа
+                                    if (it.isFocused) focusedChannelIndex = index
+                                }
+                                .clickable { onChannelClick(channel) }
                                 .focusable()
-                                .focusProperties { left = FocusRequester.Cancel }
-                                .testTag("group_item_${section.groupId}"),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
-                            border = if (isSelected) BorderStroke(2.dp, WarmOrange) else null,
-                            tonalElevation = if (isSelected) 2.dp else 0.dp
+                                // Вправо — в сетку EPG; влево оставляем свободным,
+                                // чтобы можно было вернуться в категории
+                                .focusProperties { right = epgFocusRequester }
+                                .testTag("channel_item_${channel.id}"),
+                            shape = RoundedCornerShape(6.dp),
+                            color = when {
+                                hasFocus -> WarmOrange.copy(alpha = 0.85f)
+                                isFocused -> WarmOrangeSoft.copy(alpha = 0.22f)
+                                else -> Color.Transparent
+                            }
                         ) {
-                            Text(
-                                text = section.groupName,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    color = if (isSelected) WarmOrange else TextPrimary,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Разделитель внутри левой части
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(OutlineSubtle)
-            )
-
-            // --- КОЛОНКА КАНАЛОВ (25% от левой части) ---
-            Column(
-                modifier = Modifier
-                    .weight(0.25f, fill = false)
-                    .fillMaxHeight()
-                    .padding(vertical = 16.dp)
-            ) {
-                // Заголовок с количеством каналов
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = displaySections.firstOrNull { it.groupId == selectedTvGroupId }?.groupName ?: "",
-                        style = MaterialTheme.typography.titleMedium.copy(color = WarmOrange, fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = stringResource(R.string.playlists_channels_count, currentGroupChannels.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondary
-                    )
-                }
-
-                if (showSearchBar) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = null,
-                                tint = WarmOrange
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.channels_search_clear)
-                                    )
-                                }
-                            }
-                        },
-                        placeholder = { Text(stringResource(R.string.channels_search_hint)) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = WarmOrange,
-                            unfocusedBorderColor = OutlineSubtle,
-                            focusedContainerColor = CardSurfaceSemi,
-                            unfocusedContainerColor = CardSurfaceSemi
-                        ),
-                        modifier = Modifier
-                            .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown) {
-                                    when (event.key) {
-                                        Key.DirectionDown -> {
-                                            focusManager.moveFocus(FocusDirection.Down)
-                                            true
-                                        }
-                                        Key.DirectionUp -> {
-                                            focusManager.moveFocus(FocusDirection.Up)
-                                            true
-                                        }
-                                        else -> false
-                                    }
-                                } else {
-                                    false
-                                }
-                            }
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp)
-                            .focusRequester(searchFocusRequester)
-                            .testTag("tv_search_input")
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                if (currentGroupChannels.isEmpty()) {
-                    EmptyChannelsState(
-                        title = if (searchQuery.isNotBlank()) {
-                            stringResource(R.string.channels_search_empty, searchQuery)
-                        } else {
-                            stringResource(R.string.channels_empty_title)
-                        },
-                        subtitle = "",
-                        buttonText = if (searchQuery.isNotBlank()) stringResource(R.string.channels_search_clear) else null,
-                        onActionClick = { onSearchQueryChange("") },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 20.dp, end = 20.dp)
-                    )
-                } else {
-                    // Список каналов — ТОЛЬКО ТЕКСТ, без карточек
-                    LazyColumn(
-                        state = channelListState,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(
-                            items = currentGroupChannels,
-                            key = { it.id }
-                        ) { channel ->
-                            val index = currentGroupChannels.indexOfFirst { it.id == channel.id }
-                            val isFocused = index == focusedChannelIndex
-                            val isLastWatched = channel.id == lastWatchedChannel?.id
-                            val channelFocusRequester = remember { FocusRequester() }
-
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(channelFocusRequester)
-                                    .onFocusChanged { if (it.isFocused) focusedChannelIndex = index }
-                                    .clickable { onChannelClick(channel) }
-                                    .focusable()
-                                    .focusProperties { right = FocusRequester.Cancel }
-                                    .testTag("channel_item_${channel.id}"),
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isFocused) WarmOrangeSoft.copy(alpha = 0.3f) else Color.Transparent,
-                                border = if (isFocused) BorderStroke(2.dp, WarmOrange) else null,
-                                tonalElevation = if (isFocused) 2.dp else 0.dp
+                                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Индикатор "сейчас эфир" для последнего просмотренного
-                                    if (isLastWatched) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(WarmOrange)
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.channels_last_watched_badge),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    color = ObsidianBg,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                    }
-
-                                    Text(
-                                        text = channel.name,
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            color = if (isFocused) WarmOrange else TextPrimary,
-                                            fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                ChannelLogo(
+                                    channelName = channel.name,
+                                    logoUrl = channel.logoUrl,
+                                    cornerRadius = 4.dp,
+                                    contentPadding = 2.dp,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = channel.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = if (hasFocus) ObsidianBg else TextPrimary,
+                                        fontWeight = if (hasFocus) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (channel.isFavorite) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = stringResource(R.string.channels_remove_favorite),
+                                        tint = if (hasFocus) ObsidianBg else FavoriteGold,
+                                        modifier = Modifier
+                                            .padding(start = 4.dp)
+                                            .size(16.dp)
                                     )
                                 }
                             }
@@ -550,32 +559,21 @@ private fun TvChannelsContent(
             }
         }
 
-        // Разделитель между левой и правой частями
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(OutlineSubtle)
-        )
-
-        // ========== ПРАВАЯ ЧАСТЬ (~55%): Column[Предпросмотр] ==========
+        // ========== ПРЕВЬЮ + EPG (50%) ==========
         Column(
             modifier = Modifier
-                .weight(0.55f)
+                .weight(0.50f)
                 .fillMaxHeight()
-                .focusProperties {
-                    canFocus = false
-                    enter = { FocusRequester.Cancel }
-                }
+                .background(ObsidianBg.copy(alpha = panelAlpha))
         ) {
-            // --- ПРЕДПРОСМОТР ---
+            // --- Превью (35% высоты правой части) ---
             Box(
                 modifier = Modifier
+                    .weight(0.35f)
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
             ) {
                 if (spotlightChannel != null) {
-                    // Большой превью канала
                     TvChannelPreview(
                         channel = spotlightChannel,
                         nowNext = channelNowNextMap[spotlightChannel.id],
@@ -587,7 +585,9 @@ private fun TvChannelsContent(
                     )
                 } else {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(CardSurfaceSemi, RoundedCornerShape(12.dp)),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -595,22 +595,262 @@ private fun TvChannelsContent(
                             imageVector = Icons.Filled.Tv,
                             contentDescription = null,
                             tint = TextMuted,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(40.dp)
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.channels_select_channel_preview),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = TextMuted,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             }
+
+            // --- Сетка EPG (65% высоты правой части) ---
+            TvChannelEpgGrid(
+                channel = spotlightChannel,
+                programs = spotlightChannel?.let { epgProgramsByChannel[it.id] }.orEmpty(),
+                currentTimeMs = currentTimeMs,
+                focusRequester = epgFocusRequester,
+                leftFocusRequester = spotlightChannel?.let { channelFocusRequesters[it.id] },
+                onProgramClick = { spotlightChannel?.let(onChannelClick) },
+                modifier = Modifier
+                    .weight(0.65f)
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
+            )
+        }
+    }
+
+}
+
+
+/**
+ * Сетка телепрограммы под превью в стиле TiViMate: горизонтальная шкала времени,
+ * под ней прямоугольники передач вдоль оси времени и вертикальная линия «сейчас».
+ */
+@Composable
+private fun TvChannelEpgGrid(
+    channel: ChannelEntity?,
+    programs: List<EpgProgramEntity>,
+    currentTimeMs: Long,
+    focusRequester: FocusRequester,
+    leftFocusRequester: FocusRequester?,
+    onProgramClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val panelAlpha = LocalInterfaceTransparency.current
+    // Окно сетки: от начала текущего часа, 6 слотов по 30 минут = 3 часа
+    val windowStart = (currentTimeMs / HOUR_MS) * HOUR_MS
+    val windowSpanMs = EPG_SLOT_COUNT.toLong() * EPG_SLOT_MINUTES * MINUTE_MS
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(CardSurfaceSemi)
+    ) {
+        // --- Шкала времени: подписи каждые 30 минут ---
+        Row(modifier = Modifier.fillMaxWidth()) {
+            repeat(EPG_SLOT_COUNT) { i ->
+                Text(
+                    text = RussianFormatters.formatShortTime(
+                        windowStart + i.toLong() * EPG_SLOT_MINUTES * MINUTE_MS
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (i == 0) WarmOrange else TextMuted,
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(ObsidianSurface.copy(alpha = panelAlpha))
+                        .padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
+                )
+            }
+        }
+
+        val visiblePrograms = if (channel == null) {
+            emptyList()
+        } else {
+            programs.filter {
+                it.endTimeMs > windowStart && it.startTimeMs < windowStart + windowSpanMs
+            }.sortedBy { it.startTimeMs }
+        }
+
+        when {
+            channel == null -> {
+                EpgGridEmpty(
+                    text = stringResource(R.string.channels_select_channel_preview),
+                    focusRequester = focusRequester,
+                    leftFocusRequester = leftFocusRequester,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            }
+
+            // Передач нет — заглушка
+            visiblePrograms.isEmpty() -> {
+                EpgGridEmpty(
+                    text = stringResource(R.string.guide_no_programs_for_channel),
+                    focusRequester = focusRequester,
+                    leftFocusRequester = leftFocusRequester,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            }
+
+            else -> TvChannelEpgTimeline(
+                programs = visiblePrograms,
+                windowStart = windowStart,
+                windowSpanMs = windowSpanMs,
+                currentTimeMs = currentTimeMs,
+                focusRequester = focusRequester,
+                leftFocusRequester = leftFocusRequester,
+                onProgramClick = onProgramClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
         }
     }
 }
 
+/**
+ * Передачи канала, разложенные по горизонтальной оси времени окна сетки.
+ * Ширина блока пропорциональна длительности передачи.
+ */
+@Composable
+private fun TvChannelEpgTimeline(
+    programs: List<EpgProgramEntity>,
+    windowStart: Long,
+    windowSpanMs: Long,
+    currentTimeMs: Long,
+    focusRequester: FocusRequester,
+    leftFocusRequester: FocusRequester?,
+    onProgramClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier.padding(top = 4.dp, bottom = 4.dp)
+    ) {
+        val spanDp = maxWidth
+        val nowFraction =
+            ((currentTimeMs - windowStart).toFloat() / windowSpanMs.toFloat()).coerceIn(0f, 1f)
+        val windowEnd = windowStart + windowSpanMs
+
+        programs.forEachIndexed { index, program ->
+            val clippedStart = maxOf(program.startTimeMs, windowStart)
+            val clippedEnd = minOf(program.endTimeMs, windowEnd)
+            if (clippedEnd <= clippedStart) return@forEachIndexed
+
+            val startFraction = (clippedStart - windowStart).toFloat() / windowSpanMs.toFloat()
+            val widthFraction = (clippedEnd - clippedStart).toFloat() / windowSpanMs.toFloat()
+
+            val isNow = program.startTimeMs <= currentTimeMs && program.endTimeMs > currentTimeMs
+            val isPast = program.endTimeMs <= currentTimeMs
+            var focused by remember(program.id) { mutableStateOf(false) }
+            val programFocusRequester = remember(program.id) { FocusRequester() }
+
+            Surface(
+                onClick = onProgramClick,
+                shape = RoundedCornerShape(6.dp),
+                color = when {
+                    focused -> WarmOrange
+                    isNow -> WarmOrangeSoft.copy(alpha = 0.32f)
+                    else -> ObsidianSurface.copy(alpha = 0.6f)
+                },
+                border = if (isNow && !focused) {
+                    BorderStroke(1.dp, WarmOrange.copy(alpha = 0.55f))
+                } else {
+                    null
+                },
+                modifier = Modifier
+                    .offset(x = spanDp * startFraction)
+                    // Короткая передача не должна схлопнуться в ноль
+                    .width(((spanDp * widthFraction) - 2.dp).coerceAtLeast(2.dp))
+                    .fillMaxHeight()
+                    // Первая передача принимает фокус при входе справа из списка каналов
+                    .focusRequester(if (index == 0) focusRequester else programFocusRequester)
+                    .onFocusChanged { focused = it.isFocused }
+                    .focusProperties {
+                        if (leftFocusRequester != null) left = leftFocusRequester
+                    }
+                    .testTag("epg_program_${program.id}")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                ) {
+                    Text(
+                        text = RussianFormatters.formatShortTime(program.startTimeMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (focused) ObsidianBg else WarmOrange,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = program.title,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = when {
+                                focused -> ObsidianBg
+                                isPast -> TextMuted
+                                else -> TextPrimary
+                            },
+                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // --- Вертикальная линия текущего времени ---
+        Box(
+            modifier = Modifier
+                .offset(x = spanDp * nowFraction)
+                .width(2.dp)
+                .fillMaxHeight()
+                .background(WarmOrange.copy(alpha = 0.9f))
+        )
+    }
+}
+
+/** Заглушка внутри сетки EPG; принимает фокус, чтобы вправо из каналов работало. */
+@Composable
+private fun EpgGridEmpty(
+    text: String,
+    focusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
+    leftFocusRequester: FocusRequester? = null
+) {
+    Box(
+        modifier = modifier
+            .focusRequester(focusRequester)
+            .focusable()
+            .focusProperties {
+                if (leftFocusRequester != null) left = leftFocusRequester
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp)
+        )
+    }
+}
+
+/** Длительность одного слота шкалы времени, минут. */
+private const val EPG_SLOT_MINUTES = 30
+private const val EPG_SLOT_COUNT = 6
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 3_600_000L
 
 /** Фон карточки с учётом настройки прозрачности интерфейса. */
 private val CardSurfaceSemi: Color
@@ -639,14 +879,14 @@ private fun TvChannelPreview(
                     )
                 )
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = CardSurfaceSemi,
         border = BorderStroke(1.dp, OutlineSubtle)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
         ) {
             Column {
                 Row(
@@ -661,9 +901,11 @@ private fun TvChannelPreview(
                         ChannelLogo(
                             channelName = channel.name,
                             logoUrl = channel.logoUrl,
-                            modifier = Modifier.size(80.dp)
+                            cornerRadius = 10.dp,
+                            contentPadding = 6.dp,
+                            modifier = Modifier.size(72.dp)
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -671,8 +913,10 @@ private fun TvChannelPreview(
                             ) {
                                 Text(
                                     text = channel.name,
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    color = TextPrimary,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -693,10 +937,10 @@ private fun TvChannelPreview(
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = channel.groupName,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -704,58 +948,84 @@ private fun TvChannelPreview(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onToggleFavorite,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconButton(onClick = onToggleFavorite) {
                             Icon(
                                 imageVector = if (channel.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                 contentDescription = stringResource(
                                     if (channel.isFavorite) R.string.channels_remove_favorite
                                     else R.string.channels_add_favorite
                                 ),
-                                tint = if (channel.isFavorite) FavoriteGold else TextPrimary
+                                tint = if (channel.isFavorite) FavoriteGold else TextSecondary,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Button(
                             onClick = onWatchClick,
+                            contentPadding = PaddingValues(start = 12.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = WarmOrange,
                                 contentColor = ObsidianBg
                             ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.channels_watch_action),
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // EPG Now/Next блок
-                if (nowNext?.current != null || nowNext?.next != null) {
-                    ChannelEpgCompactBlock(
-                        nowNext = nowNext,
-                        currentTimeMs = currentTimeMs,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                // Название текущей передачи и время её показа
+                val current = nowNext?.current
+                if (current != null) {
+                    Column {
+                        Text(
+                            text = current.title,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${RussianFormatters.formatShortTime(current.startTimeMs)} – " +
+                                RussianFormatters.formatShortTime(current.endTimeMs),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = WarmAmber
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val duration = (current.endTimeMs - current.startTimeMs).coerceAtLeast(1L)
+                        val progress = ((currentTimeMs - current.startTimeMs).toFloat() /
+                            duration.toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            color = WarmOrange,
+                            trackColor = OutlineSubtle,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
                 } else {
                     Text(
-                        text = "${channel.groupName} · ${stringResource(R.string.channels_tv_ok_hint)}",
+                        text = stringResource(R.string.guide_no_programs_for_channel),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -765,210 +1035,7 @@ private fun TvChannelPreview(
     }
 }
 
-@Composable
-private fun TvSpotlightHeader(
-    channel: ChannelEntity,
-    nowNext: ChannelNowNext?,
-    currentTimeMs: Long,
-    isLastWatched: Boolean,
-    onWatchClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = CardSurfaceSemi,
-        border = BorderStroke(1.dp, OutlineSubtle)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            WarmOrangeSoft.copy(alpha = 0.25f),
-                            CardSurfaceSemi,
-                            ObsidianSurface.copy(alpha = LocalInterfaceTransparency.current)
-                        )
-                    )
-                )
-                .padding(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    ChannelLogo(
-                        channelName = channel.name,
-                        logoUrl = channel.logoUrl,
-                        modifier = Modifier.size(68.dp)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = channel.name,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (isLastWatched) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(WarmOrange)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.channels_last_watched_badge),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = ObsidianBg,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        if (nowNext?.current != null || nowNext?.next != null) {
-                            ChannelEpgCompactBlock(
-                                nowNext = nowNext,
-                                currentTimeMs = currentTimeMs,
-                                modifier = Modifier.fillMaxWidth(0.9f)
-                            )
-                        } else {
-                            Text(
-                                text = "${channel.groupName} · ${stringResource(R.string.channels_tv_ok_hint)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
 
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onToggleFavorite,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            imageVector = if (channel.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                            contentDescription = stringResource(
-                                if (channel.isFavorite) R.string.channels_remove_favorite
-                                else R.string.channels_add_favorite
-                            ),
-                            tint = if (channel.isFavorite) FavoriteGold else TextPrimary
-                        )
-                    }
-                    Button(
-                        onClick = onWatchClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = WarmOrange,
-                            contentColor = ObsidianBg
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.channels_watch_action),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TvChannelGroupRow(
-    section: ChannelGroupSection,
-    channelNowNextMap: Map<Long, ChannelNowNext>,
-    currentTimeMs: Long,
-    lastWatchedChannelId: Long?,
-    focusTargetChannelId: Long?,
-    targetFocusRequester: FocusRequester,
-    onChannelClick: (ChannelEntity) -> Unit,
-    onToggleFavorite: (ChannelEntity) -> Unit,
-    onChannelFocused: (ChannelEntity) -> Unit
-) {
-    val rowState = rememberLazyListState()
-
-    // Прокручиваем горизонтальный ряд к последнему просмотренному каналу при старте
-    LaunchedEffect(section.groupId, lastWatchedChannelId) {
-        if (lastWatchedChannelId != null) {
-            val idx = section.channels.indexOfFirst { it.id == lastWatchedChannelId }
-            if (idx > 0) {
-                rowState.scrollToItem(idx)
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 32.dp)
-        ) {
-            Text(
-                text = section.groupName,
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = RussianFormatters.formatNumber(section.channels.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = WarmOrange
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(
-                items = section.channels,
-                key = { it.id }
-            ) { channel ->
-                TvChannelCard(
-                    channel = channel,
-                    isLastWatched = channel.id == lastWatchedChannelId,
-                    nowNext = channelNowNextMap[channel.id],
-                    currentTimeMs = currentTimeMs,
-                    onClick = { onChannelClick(channel) },
-                    onToggleFavorite = { onToggleFavorite(channel) },
-                    onFocused = { onChannelFocused(channel) },
-                    focusRequester = if (channel.id == focusTargetChannelId) targetFocusRequester else null
-                )
-            }
-        }
-    }
-}
 
 /**
  * Телефонный тач-режим: строка поиска, чипы групп, быстрый запуск последнего канала и сетка/ряды каналов.

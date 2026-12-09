@@ -235,6 +235,7 @@ fun MelTiViApp(
                                 filteredChannels = filteredChannels,
                                 groupedSections = groupedSections,
                                 channelNowNextMap = channelNowNextMap,
+                                epgProgramsByChannel = epgProgramsByChannel,
                                 currentTimeMs = currentTimeMs,
                                 lastWatchedChannel = lastWatchedChannel,
                                 selectedGroupId = selectedGroupId,
