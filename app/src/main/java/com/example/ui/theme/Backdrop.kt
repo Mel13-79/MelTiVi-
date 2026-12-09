@@ -12,14 +12,18 @@ import androidx.compose.ui.graphics.Color
  * и мягкое свечение акцентным цветом в правом нижнем углу.
  */
 @Composable
-fun Modifier.meltiviBackdrop(): Modifier {
+fun Modifier.meltiviBackdrop(alpha: Float = 1f): Modifier {
     val current = palette
     val glowInner = current.accent
     val glowOuter = current.accentPressed
+    val fade = alpha.coerceIn(0f, 1f)
     return drawBehind {
         drawRect(
             brush = Brush.linearGradient(
-                colors = listOf(current.background, current.card),
+                colors = listOf(
+                    current.background.copy(alpha = fade),
+                    current.card.copy(alpha = fade)
+                ),
                 start = Offset(0f, 0f),
                 end = Offset(size.width, size.height)
             )

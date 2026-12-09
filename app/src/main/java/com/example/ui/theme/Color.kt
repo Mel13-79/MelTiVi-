@@ -92,6 +92,12 @@ private val LightPalette = MelTiViPalette(
  */
 val LocalMelTiViPalette = compositionLocalOf { TealPalette }
 
+/**
+ * Прозрачность фоновых поверхностей интерфейса (0.2f .. 1.0f).
+ * Применяется только к фонам панелей и карточек: текст и иконки остаются непрозрачными.
+ */
+val LocalInterfaceTransparency = compositionLocalOf { 1f }
+
 val palette: MelTiViPalette
     @Composable
     @ReadOnlyComposable

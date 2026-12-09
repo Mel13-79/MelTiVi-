@@ -87,6 +87,7 @@ import com.example.ui.components.ChannelLogo
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.LiveGreen
+import com.example.ui.theme.LocalInterfaceTransparency
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.OutlineSubtle
@@ -497,7 +498,7 @@ private fun TimeAxisHeaderRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
-            .background(ObsidianSurface)
+            .background(ObsidianSurface.copy(alpha = LocalInterfaceTransparency.current))
             .padding(start = if (uiMode == AppUiMode.TvUi) 24.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -613,7 +614,8 @@ private fun GuideChannelRow(
         // Левая ячейка канала (нажатие открывает эфир канала)
         Surface(
             onClick = onChannelClick,
-            color = if (channelFocused) CardSurfaceElevated else ObsidianSurface,
+            color = (if (channelFocused) CardSurfaceElevated else ObsidianSurface)
+                .copy(alpha = LocalInterfaceTransparency.current),
             border = if (channelFocused) BorderStroke(2.dp, WarmOrange) else null,
             modifier = Modifier
                 .width(channelColWidth)
@@ -737,12 +739,13 @@ private fun GuideProgramCell(
         },
         label = "guide_cell_border"
     )
+    val transparency = LocalInterfaceTransparency.current
     val bgColor = when {
         isFocused -> CardSurfaceElevated
         isLive -> WarmOrangeSoft.copy(alpha = 0.35f)
         isPast -> ObsidianSurface
         else -> CardSurface
-    }
+    }.copy(alpha = transparency)
 
     Surface(
         onClick = onClick,

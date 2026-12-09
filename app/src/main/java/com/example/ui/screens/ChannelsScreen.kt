@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -97,6 +98,7 @@ import com.example.ui.components.TvChannelCard
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.FavoriteGold
+import com.example.ui.theme.LocalInterfaceTransparency
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.OutlineSubtle
@@ -207,6 +209,8 @@ private fun TvChannelsContent(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    // Прозрачность только для фоновых панелей, текст и иконки остаются непрозрачными
+    val panelAlpha = LocalInterfaceTransparency.current
 
     // Состояние выбранной категории (по умолчанию первая группа)
     var selectedTvGroupId by rememberSaveable(activePlaylist.id) {
@@ -305,7 +309,7 @@ private fun TvChannelsContent(
             modifier = Modifier
                 .weight(0.45f, fill = false)
                 .fillMaxHeight()
-                .background(ObsidianSurface)
+                .background(ObsidianSurface.copy(alpha = panelAlpha))
         ) {
             // --- КОЛОНКА КАТЕГОРИЙ (20% от левой части) ---
             Column(
@@ -429,8 +433,8 @@ private fun TvChannelsContent(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = WarmOrange,
                             unfocusedBorderColor = OutlineSubtle,
-                            focusedContainerColor = CardSurface,
-                            unfocusedContainerColor = CardSurface
+                            focusedContainerColor = CardSurfaceSemi,
+                            unfocusedContainerColor = CardSurfaceSemi
                         ),
                         modifier = Modifier
                             .onPreviewKeyEvent { event ->
@@ -608,6 +612,11 @@ private fun TvChannelsContent(
 }
 
 
+/** Фон карточки с учётом настройки прозрачности интерфейса. */
+private val CardSurfaceSemi: Color
+    @Composable @ReadOnlyComposable
+    get() = CardSurface.copy(alpha = LocalInterfaceTransparency.current)
+
 @Composable
 private fun TvChannelPreview(
     channel: ChannelEntity,
@@ -625,13 +634,13 @@ private fun TvChannelPreview(
                 Brush.horizontalGradient(
                     colors = listOf(
                         WarmOrangeSoft.copy(alpha = 0.15f),
-                        CardSurface,
-                        ObsidianSurface
+                        CardSurfaceSemi,
+                        ObsidianSurface.copy(alpha = LocalInterfaceTransparency.current)
                     )
                 )
             ),
         shape = RoundedCornerShape(16.dp),
-        color = CardSurface,
+        color = CardSurfaceSemi,
         border = BorderStroke(1.dp, OutlineSubtle)
     ) {
         Box(
@@ -769,7 +778,7 @@ private fun TvSpotlightHeader(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = CardSurface,
+        color = CardSurfaceSemi,
         border = BorderStroke(1.dp, OutlineSubtle)
     ) {
         Box(
@@ -779,8 +788,8 @@ private fun TvSpotlightHeader(
                     Brush.horizontalGradient(
                         colors = listOf(
                             WarmOrangeSoft.copy(alpha = 0.25f),
-                            CardSurface,
-                            ObsidianSurface
+                            CardSurfaceSemi,
+                            ObsidianSurface.copy(alpha = LocalInterfaceTransparency.current)
                         )
                     )
                 )
@@ -1104,8 +1113,8 @@ private fun PhoneChannelsContent(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = WarmOrange,
                 unfocusedBorderColor = OutlineSubtle,
-                focusedContainerColor = CardSurface,
-                unfocusedContainerColor = CardSurface
+                focusedContainerColor = CardSurfaceSemi,
+                unfocusedContainerColor = CardSurfaceSemi
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1130,7 +1139,7 @@ private fun PhoneChannelsContent(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = WarmOrange,
                             selectedLabelColor = ObsidianBg,
-                            containerColor = CardSurface,
+                            containerColor = CardSurfaceSemi,
                             labelColor = TextSecondary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
@@ -1155,7 +1164,7 @@ private fun PhoneChannelsContent(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = WarmOrange,
                             selectedLabelColor = ObsidianBg,
-                            containerColor = CardSurface,
+                            containerColor = CardSurfaceSemi,
                             labelColor = TextSecondary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
@@ -1175,7 +1184,7 @@ private fun PhoneChannelsContent(
             Surface(
                 onClick = { onChannelClick(lastWatchedChannel) },
                 shape = RoundedCornerShape(14.dp),
-                color = CardSurfaceElevated,
+                color = CardSurfaceElevated.copy(alpha = LocalInterfaceTransparency.current),
                 border = BorderStroke(1.dp, WarmOrange.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .fillMaxWidth()

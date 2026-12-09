@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -94,6 +93,7 @@ import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.TvGuideScreen
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.LocalInterfaceTransparency
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.meltiviBackdrop
 import com.example.ui.theme.ObsidianSurface
@@ -165,7 +165,10 @@ fun MelTiViApp(
     val currentPlayingChannel by viewModel.currentPlayingChannel.collectAsStateWithLifecycle()
     val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalAppUiMode provides uiMode) {
+    CompositionLocalProvider(
+        LocalAppUiMode provides uiMode,
+        LocalInterfaceTransparency provides themeSettings.transparency
+    ) {
         NavHost(
             navController = navController,
             startDestination = SplashRoute
@@ -335,8 +338,11 @@ fun MelTiViApp(
                         runCatching { menuRequesters[selectedTab.menuTab()]?.requestFocus() }
                     }
                     Scaffold(
-                        // Чёрная подложка: сквозь полупрозрачный интерфейс не должно просвечивать окно Activity
-                        containerColor = Color.Black,
+                        // Полупрозрачный фон темы: под ним чёрное окно Activity, поэтому артефактов нет.
+                        // contentColor задан явно: для цвета с alpha M3 не находит пару в схеме
+                        // и берёт LocalContentColor, а он по умолчанию чёрный.
+                        containerColor = ObsidianBg.copy(alpha = themeSettings.transparency),
+                        contentColor = TextPrimary,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         snackbarHost = {
                             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -352,12 +358,12 @@ fun MelTiViApp(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = themeSettings.transparency }
-                                .meltiviBackdrop()
+                                .meltiviBackdrop(alpha = themeSettings.transparency)
                                 .padding(innerPadding)
                         ) {
                             TvNavigationRail(
                                 selectedTab = selectedTab,
+                                transparency = themeSettings.transparency,
                                 onTabSelected = { tab ->
                                     settingsIndex = -1
                                     selectedTab = tab
@@ -375,8 +381,11 @@ fun MelTiViApp(
                     // Телефонный режим: нижняя панель навигации Material 3
                     val phoneTabs = listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES, MainTab.SETTINGS)
                     Scaffold(
-                        // Чёрная подложка: сквозь полупрозрачный интерфейс не должно просвечивать окно Activity
-                        containerColor = Color.Black,
+                        // Полупрозрачный фон темы: под ним чёрное окно Activity, поэтому артефактов нет.
+                        // contentColor задан явно: для цвета с alpha M3 не находит пару в схеме
+                        // и берёт LocalContentColor, а он по умолчанию чёрный.
+                        containerColor = ObsidianBg.copy(alpha = themeSettings.transparency),
+                        contentColor = TextPrimary,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         snackbarHost = {
                             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -390,7 +399,7 @@ fun MelTiViApp(
                         },
                         bottomBar = {
                             NavigationBar(
-                                containerColor = ObsidianSurface,
+                                containerColor = ObsidianSurface.copy(alpha = themeSettings.transparency),
                                 tonalElevation = 4.dp
                             ) {
                                 phoneTabs.forEach { tab ->
@@ -427,8 +436,7 @@ fun MelTiViApp(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = themeSettings.transparency }
-                                .meltiviBackdrop()
+                                .meltiviBackdrop(alpha = themeSettings.transparency)
                                 .padding(innerPadding)
                         ) {
                             renderMainContent()
@@ -482,7 +490,8 @@ private fun TvNavigationRail(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
     requesters: Map<MainTab, FocusRequester>,
-    onMenuFocusChange: (Boolean) -> Unit
+    onMenuFocusChange: (Boolean) -> Unit,
+    transparency: Float = 1f
 ) {
     val current = selectedTab.menuTab()
     Column(
@@ -490,7 +499,7 @@ private fun TvNavigationRail(
             .fillMaxHeight()
             .width(220.dp)
             .onFocusChanged { onMenuFocusChange(it.hasFocus) }
-            .background(ObsidianSurface)
+            .background(ObsidianSurface.copy(alpha = transparency))
             .padding(horizontal = 12.dp, vertical = 20.dp)
     ) {
         Text(
