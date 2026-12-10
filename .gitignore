@@ -20,3 +20,4 @@ debug.keystore
 # Keystores
 *.keystore
 keystore-base64.txt
+.dsh-code-index/
