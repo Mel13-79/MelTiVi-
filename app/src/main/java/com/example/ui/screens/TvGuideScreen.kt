@@ -122,6 +122,7 @@ fun TvGuideScreen(
     onOpenPlaylistSettings: (PlaylistEntity) -> Unit,
     onNavigateToPlaylists: () -> Unit,
     onWatchChannel: (ChannelEntity) -> Unit,
+    firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val uiMode = LocalAppUiMode.current
@@ -168,6 +169,8 @@ fun TvGuideScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val refreshFocusRequester = remember { FocusRequester() }
+    // «Вправо» из меню ведёт на «Обновить»: внешний приёмник подменяет собственный
+    val refreshRequester = firstContentFocusRequester ?: refreshFocusRequester
     // Первый чип фильтров: «вправо» из поля поиска ведёт сюда
     val firstFilterFocusRequester = remember { FocusRequester() }
 
@@ -202,7 +205,7 @@ fun TvGuideScreen(
         val targetPx = with(density) { (nowOffsetDp - 48.dp).coerceAtLeast(0.dp).toPx() }.roundToInt()
         horizontalScroll.scrollTo(targetPx)
         if (uiMode == AppUiMode.TvUi && epgProgramsByChannel.isEmpty()) {
-            runCatching { refreshFocusRequester.requestFocus() }
+            runCatching { refreshRequester.requestFocus() }
         }
     }
 
@@ -279,7 +282,7 @@ fun TvGuideScreen(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .focusRequester(refreshFocusRequester)
+                        .focusRequester(refreshRequester)
                         .minimumInteractiveComponentSize()
                         .testTag("guide_refresh_button")
                 ) {
@@ -401,7 +404,7 @@ fun TvGuideScreen(
                                     // уводим на «Обновить», чтобы фокус не залипал в поле
                                     Key.DirectionUp -> {
                                         if (!focusManager.moveFocus(FocusDirection.Up)) {
-                                            runCatching { refreshFocusRequester.requestFocus() }
+                                            runCatching { refreshRequester.requestFocus() }
                                         }
                                         true
                                     }

@@ -136,6 +136,7 @@ fun ChannelsScreen(
     onChannelClick: (ChannelEntity, List<ChannelEntity>) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
     onNavigateToPlaylists: () -> Unit,
+    firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val uiMode = LocalAppUiMode.current
@@ -165,6 +166,7 @@ fun ChannelsScreen(
             onSearchQueryChange = onSearchQueryChange,
             onChannelClick = { ch -> onChannelClick(ch, filteredChannels) },
             onToggleFavorite = onToggleFavorite,
+            firstContentFocusRequester = firstContentFocusRequester,
             modifier = modifier
         )
     } else {
@@ -208,6 +210,7 @@ private fun TvChannelsContent(
     onSearchQueryChange: (String) -> Unit,
     onChannelClick: (ChannelEntity) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
+    firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -222,6 +225,9 @@ private fun TvChannelsContent(
     var focusedChannelIndex by remember(activePlaylist.id) { mutableStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
     val firstCategoryFocusRequester = remember { FocusRequester() }
+    // На первом элементе контента висит либо внешний приёмник из меню, либо собственный:
+    // два FocusRequester на одном элементе не вешаем
+    val firstCategoryRequester = firstContentFocusRequester ?: firstCategoryFocusRequester
     // Фокус для сетки EPG: вправо из списка каналов переводит курсор сюда
     val epgFocusRequester = remember { FocusRequester() }
     // Requester'ы каналов по id: из EPG по «влево» возвращаемся на текущий канал
@@ -260,7 +266,7 @@ private fun TvChannelsContent(
         }
         categoryListState.scrollToItem(0)
         delay(60)
-        runCatching { firstCategoryFocusRequester.requestFocus() }
+        runCatching { firstCategoryRequester.requestFocus() }
         initialCategoryFocusDone = true
     }
 
@@ -336,7 +342,7 @@ private fun TvChannelsContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(
-                                if (isFirstSection) firstCategoryFocusRequester else groupFocusRequester
+                                if (isFirstSection) firstCategoryRequester else groupFocusRequester
                             )
                             .onFocusChanged {
                                 isFocused = it.isFocused

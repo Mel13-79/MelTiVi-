@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.repository.ThemeMode
 import com.example.data.repository.ThemeSettingsRepository
 import com.example.data.repository.ThemeSettings
+import com.example.ui.AppUiMode
+import com.example.ui.LocalAppUiMode
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.ObsidianBg
@@ -85,16 +87,38 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     lastIndex: Int,
     onLastIndexChange: (Int) -> Unit,
+    firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
+    val uiMode = LocalAppUiMode.current
     var opened by rememberSaveable { mutableIntStateOf(-1) }
     val itemRequesters = remember { List(SettingsSections.size) { FocusRequester() } }
+    // Куда ставить курсор в списке: последний открытый раздел или самый верхний
+    val focusIndex = if (lastIndex in itemRequesters.indices) lastIndex else 0
+    // Первый элемент открытого подраздела (например, кнопка темы в «Внешнем виде»)
+    val submenuFocusRequester = remember { FocusRequester() }
 
-    // Курсор возвращается на раздел, из которого вышли
-    LaunchedEffect(opened) {
-        if (opened < 0 && lastIndex in itemRequesters.indices) {
+    // На пункте списка висит либо внешний приёмник из меню, либо собственный
+    fun listRequesterAt(index: Int): FocusRequester =
+        if (index == focusIndex && firstContentFocusRequester != null) {
+            firstContentFocusRequester
+        } else {
+            itemRequesters[index]
+        }
+
+    // Вход на экран и возврат из подраздела: курсор на пункт списка
+    LaunchedEffect(opened, focusIndex, uiMode) {
+        if (uiMode == AppUiMode.TvUi && opened < 0) {
             delay(80)
-            runCatching { itemRequesters[lastIndex].requestFocus() }
+            runCatching { listRequesterAt(focusIndex).requestFocus() }
+        }
+    }
+
+    // Вход в подраздел: курсор сразу на его первый элемент
+    LaunchedEffect(opened, uiMode) {
+        if (uiMode == AppUiMode.TvUi && opened == APPEARANCE_INDEX) {
+            delay(80)
+            runCatching { submenuFocusRequester.requestFocus() }
         }
     }
 
@@ -119,7 +143,10 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(SettingsSections) { index, title ->
-                    SettingsItem(title = title, focusRequester = itemRequesters[index]) {
+                    SettingsItem(
+                        title = title,
+                        focusRequester = listRequesterAt(index)
+                    ) {
                         onLastIndexChange(index)
                         when (index) {
                             PLAYLISTS_INDEX -> onOpenPlaylists()
@@ -142,7 +169,8 @@ fun SettingsScreen(
                 AppearanceSettings(
                     settings = themeSettings,
                     onThemeModeChange = onThemeModeChange,
-                    onTransparencyChange = onTransparencyChange
+                    onTransparencyChange = onTransparencyChange,
+                    firstFocusRequester = submenuFocusRequester
                 )
             } else {
                 Text(
@@ -162,7 +190,8 @@ fun SettingsScreen(
 private fun AppearanceSettings(
     settings: ThemeSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
-    onTransparencyChange: (Float) -> Unit
+    onTransparencyChange: (Float) -> Unit,
+    firstFocusRequester: FocusRequester
 ) {
     // Локальное значение, чтобы ползунок не «дёргался», пока DataStore сохраняет Float
     var sliderValue by remember(settings.transparency) { mutableStateOf(settings.transparency) }
@@ -181,11 +210,12 @@ private fun AppearanceSettings(
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ThemeMode.entries.forEach { mode ->
+            ThemeMode.entries.forEachIndexed { index, mode ->
                 ThemeModeButton(
                     label = mode.displayName(),
                     selected = settings.themeMode == mode,
-                    onClick = { onThemeModeChange(mode) }
+                    onClick = { onThemeModeChange(mode) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier
                 )
             }
         }
@@ -234,11 +264,17 @@ private fun AppearanceSettings(
 }
 
 @Composable
-private fun ThemeModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeModeButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (selected) {
         Button(
             onClick = onClick,
             shape = RoundedCornerShape(12.dp),
+            modifier = modifier,
             colors = ButtonDefaults.buttonColors(
                 containerColor = WarmOrange,
                 contentColor = ObsidianBg
@@ -250,6 +286,7 @@ private fun ThemeModeButton(label: String, selected: Boolean, onClick: () -> Uni
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(12.dp),
+            modifier = modifier,
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = CardSurface,
                 contentColor = TextPrimary

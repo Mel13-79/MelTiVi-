@@ -92,6 +92,7 @@ fun PlaylistsScreen(
     onUpdatePlaylistSettings: (playlistId: Long, name: String, url: String, epgUrl: String?, loadEpgNow: Boolean, onSuccess: () -> Unit) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onClearError: () -> Unit,
+    firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val uiMode = LocalAppUiMode.current
@@ -99,10 +100,12 @@ fun PlaylistsScreen(
     var playlistForSettings by remember { mutableStateOf<PlaylistEntity?>(null) }
     var playlistToDelete by remember { mutableStateOf<PlaylistEntity?>(null) }
     val addBtnFocusRequester = remember { FocusRequester() }
+    // «Вправо» из меню ведёт на «Добавить»: внешний приёмник подменяет собственный
+    val addRequester = firstContentFocusRequester ?: addBtnFocusRequester
 
     LaunchedEffect(playlists.isEmpty(), uiMode) {
         if (uiMode == AppUiMode.TvUi && playlists.isEmpty()) {
-            runCatching { addBtnFocusRequester.requestFocus() }
+            runCatching { addRequester.requestFocus() }
         }
     }
 
@@ -152,7 +155,7 @@ fun PlaylistsScreen(
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .focusRequester(addBtnFocusRequester)
+                        .focusRequester(addRequester)
                         .minimumInteractiveComponentSize()
                         .testTag("add_playlist_button")
                 ) {
@@ -178,7 +181,7 @@ fun PlaylistsScreen(
                         onClearError()
                         showAddDialog = true
                     },
-                    focusRequester = if (uiMode == AppUiMode.TvUi) addBtnFocusRequester else null
+                    focusRequester = if (uiMode == AppUiMode.TvUi) addRequester else null
                 )
             } else {
                 LazyColumn(

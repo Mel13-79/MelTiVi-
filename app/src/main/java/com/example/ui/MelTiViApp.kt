@@ -83,11 +83,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SplashScreen
@@ -227,6 +234,10 @@ fun MelTiViApp(
                     navController.navigate(PlayerRoute)
                 }
 
+                // Первый элемент контента: экран сам вешает этот приёмник на свой первый элемент,
+                // чтобы «вправо» из меню попадало предсказуемо
+                val contentFocusRequester = remember { FocusRequester() }
+
                 val renderMainContent: @Composable () -> Unit = {
                     when (selectedTab) {
                         MainTab.HOME -> {
@@ -246,7 +257,8 @@ fun MelTiViApp(
                                 onSearchQueryChange = viewModel::updateSearchQuery,
                                 onChannelClick = openChannelInPlayer,
                                 onToggleFavorite = viewModel::toggleFavorite,
-                                onNavigateToPlaylists = { selectedTab = MainTab.PLAYLISTS }
+                                onNavigateToPlaylists = { selectedTab = MainTab.PLAYLISTS },
+                                firstContentFocusRequester = contentFocusRequester
                             )
                         }
                         MainTab.GUIDE -> {
@@ -263,6 +275,7 @@ fun MelTiViApp(
                                     settingsTargetPlaylist = playlist
                                 },
                                 onNavigateToPlaylists = { selectedTab = MainTab.PLAYLISTS },
+                                firstContentFocusRequester = contentFocusRequester,
                                 onWatchChannel = { channel ->
                                     openChannelInPlayer(channel, allChannels)
                                 }
@@ -290,7 +303,8 @@ fun MelTiViApp(
                                     viewModel.updatePlaylistSettings(id, name, url, epgUrl, loadEpgNow, onSuccess)
                                 },
                                 onDeletePlaylist = viewModel::deletePlaylist,
-                                onClearError = viewModel::clearError
+                                onClearError = viewModel::clearError,
+                                firstContentFocusRequester = contentFocusRequester
                             )
                         }
                         MainTab.MOVIES, MainTab.SERIES -> {
@@ -313,6 +327,7 @@ fun MelTiViApp(
                                 lastIndex = settingsIndex,
                                 onLastIndexChange = { settingsIndex = it },
                                 onOpenAbout = { selectedTab = MainTab.ABOUT },
+                                firstContentFocusRequester = contentFocusRequester,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -334,8 +349,6 @@ fun MelTiViApp(
                             MainTab.SETTINGS to FocusRequester()
                         )
                     }
-                    // Фокус на контент справа от меню: «вправо» из пункта меню переводит курсор сюда
-                    val contentFocusRequester = remember { FocusRequester() }
                     var menuHasFocus by remember { mutableStateOf(false) }
                     // Back из содержимого возвращает курсор в левое меню на пункт текущего раздела
                     BackHandler(enabled = !menuHasFocus && selectedTab.menuTab() == selectedTab) {
@@ -381,9 +394,6 @@ fun MelTiViApp(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    // Сюда приходит фокус по «вправо» из меню:
-                                    // Compose найдёт первый фокусируемый элемент внутри
-                                    .focusRequester(contentFocusRequester)
                             ) {
                                 renderMainContent()
                             }
@@ -566,6 +576,7 @@ private fun TvMenuItem(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val contentColor = when {
         focused -> ObsidianBg
         selected -> WarmOrange
@@ -585,7 +596,25 @@ private fun TvMenuItem(
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
-            // «Вправо» уводит фокус в контентную часть, не дожидаясь Enter
+            // «Вправо» уводит фокус на первый элемент контента. Если экран не отдал
+            // свой первый элемент (или он ещё не в композиции), срабатывает обычный
+            // геометрический поиск. KeyUp тоже перехватываем, иначе Compose сдвинет
+            // фокус повторно собственной обработкой.
+            .onPreviewKeyEvent { event ->
+                val target = rightFocusRequester
+                when {
+                    target == null || event.key != Key.DirectionRight -> false
+                    event.type == KeyEventType.KeyDown -> {
+                        val moved = runCatching { target.requestFocus() }.isSuccess
+                        if (!moved) {
+                            runCatching { focusManager.moveFocus(FocusDirection.Right) }
+                        }
+                        true
+                    }
+                    event.type == KeyEventType.KeyUp -> true
+                    else -> false
+                }
+            }
             .focusProperties {
                 if (rightFocusRequester != null) right = rightFocusRequester
             }
