@@ -85,6 +85,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import com.example.ui.screens.SettingsScreen
@@ -333,6 +334,8 @@ fun MelTiViApp(
                             MainTab.SETTINGS to FocusRequester()
                         )
                     }
+                    // Фокус на контент справа от меню: «вправо» из пункта меню переводит курсор сюда
+                    val contentFocusRequester = remember { FocusRequester() }
                     var menuHasFocus by remember { mutableStateOf(false) }
                     // Back из содержимого возвращает курсор в левое меню на пункт текущего раздела
                     BackHandler(enabled = !menuHasFocus && selectedTab.menuTab() == selectedTab) {
@@ -365,6 +368,7 @@ fun MelTiViApp(
                             TvNavigationRail(
                                 selectedTab = selectedTab,
                                 transparency = themeSettings.transparency,
+                                contentFocusRequester = contentFocusRequester,
                                 onTabSelected = { tab ->
                                     settingsIndex = -1
                                     selectedTab = tab
@@ -373,7 +377,14 @@ fun MelTiViApp(
                                 onMenuFocusChange = { menuHasFocus = it }
                             )
 
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    // Сюда приходит фокус по «вправо» из меню:
+                                    // Compose найдёт первый фокусируемый элемент внутри
+                                    .focusRequester(contentFocusRequester)
+                            ) {
                                 renderMainContent()
                             }
                         }
@@ -492,7 +503,8 @@ private fun TvNavigationRail(
     onTabSelected: (MainTab) -> Unit,
     requesters: Map<MainTab, FocusRequester>,
     onMenuFocusChange: (Boolean) -> Unit,
-    transparency: Float = 1f
+    transparency: Float = 1f,
+    contentFocusRequester: FocusRequester? = null
 ) {
     val current = selectedTab.menuTab()
     Column(
@@ -517,7 +529,8 @@ private fun TvNavigationRail(
             icon = Icons.Filled.Search,
             label = "Поиск",
             selected = false,
-            tag = "nav_search"
+            tag = "nav_search",
+            rightFocusRequester = contentFocusRequester
         ) { onTabSelected(MainTab.HOME) }
         listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES).forEach { tab ->
             TvMenuItem(
@@ -525,7 +538,8 @@ private fun TvNavigationRail(
                 label = stringResource(tab.labelRes),
                 selected = current == tab,
                 tag = tab.testTag,
-                focusRequester = requesters[tab]
+                focusRequester = requesters[tab],
+                rightFocusRequester = contentFocusRequester
             ) { onTabSelected(tab) }
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -534,7 +548,8 @@ private fun TvNavigationRail(
             label = stringResource(MainTab.SETTINGS.labelRes),
             selected = current == MainTab.SETTINGS,
             tag = MainTab.SETTINGS.testTag,
-            focusRequester = requesters[MainTab.SETTINGS]
+            focusRequester = requesters[MainTab.SETTINGS],
+            rightFocusRequester = contentFocusRequester
         ) { onTabSelected(MainTab.SETTINGS) }
     }
 }
@@ -547,6 +562,7 @@ private fun TvMenuItem(
     selected: Boolean,
     tag: String,
     focusRequester: FocusRequester? = null,
+    rightFocusRequester: FocusRequester? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -569,6 +585,10 @@ private fun TvMenuItem(
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
+            // «Вправо» уводит фокус в контентную часть, не дожидаясь Enter
+            .focusProperties {
+                if (rightFocusRequester != null) right = rightFocusRequester
+            }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag(tag),

@@ -168,6 +168,8 @@ fun TvGuideScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val refreshFocusRequester = remember { FocusRequester() }
+    // Первый чип фильтров: «вправо» из поля поиска ведёт сюда
+    val firstFilterFocusRequester = remember { FocusRequester() }
 
     var selectedGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -385,12 +387,22 @@ fun TvGuideScreen(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
                                 when (event.key) {
+                                    // Вниз — к сетке передач
                                     Key.DirectionDown -> {
                                         focusManager.moveFocus(FocusDirection.Down)
                                         true
                                     }
+                                    // Вправо — на чипы фильтров (текстовое поле больше не «залипает»)
+                                    Key.DirectionRight -> {
+                                        firstFilterFocusRequester.requestFocus()
+                                        true
+                                    }
+                                    // Вверх — к кнопкам шапки. Если сверху ничего не нашлось,
+                                    // уводим на «Обновить», чтобы фокус не залипал в поле
                                     Key.DirectionUp -> {
-                                        focusManager.moveFocus(FocusDirection.Up)
+                                        if (!focusManager.moveFocus(FocusDirection.Up)) {
+                                            runCatching { refreshFocusRequester.requestFocus() }
+                                        }
                                         true
                                     }
                                     else -> false
@@ -405,7 +417,13 @@ fun TvGuideScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    item { GuideFilterChip("Все", selectedGroup == null) { selectedGroup = null } }
+                    item {
+                        GuideFilterChip(
+                            label = "Все",
+                            selected = selectedGroup == null,
+                            focusRequester = firstFilterFocusRequester
+                        ) { selectedGroup = null }
+                    }
                     items(groupNames) { name ->
                         GuideFilterChip(name, selectedGroup == name) { selectedGroup = name }
                     }
@@ -1103,10 +1121,16 @@ private fun floorToHalfHour(timeMs: Long): Long {
 
 /** Пункт фильтра телегида: заливка при фокусе пульта, мягкая подсветка у выбранного. */
 @Composable
-private fun GuideFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun GuideFilterChip(
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester? = null,
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
