@@ -102,6 +102,8 @@ fun PlaylistsScreen(
     val addBtnFocusRequester = remember { FocusRequester() }
     // «Вправо» из меню ведёт на «Добавить»: внешний приёмник подменяет собственный
     val addRequester = firstContentFocusRequester ?: addBtnFocusRequester
+    // Акцент только под фокусом пульта, в покое кнопка обычная
+    var addFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(playlists.isEmpty(), uiMode) {
         if (uiMode == AppUiMode.TvUi && playlists.isEmpty()) {
@@ -150,12 +152,13 @@ fun PlaylistsScreen(
                         showAddDialog = true
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = WarmOrange,
-                        contentColor = ObsidianBg
+                        containerColor = if (addFocused) WarmOrange else CardSurface,
+                        contentColor = if (addFocused) ObsidianBg else TextPrimary
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .focusRequester(addRequester)
+                        .onFocusChanged { addFocused = it.isFocused }
                         .minimumInteractiveComponentSize()
                         .testTag("add_playlist_button")
                 ) {

@@ -173,6 +173,10 @@ fun TvGuideScreen(
     val refreshRequester = firstContentFocusRequester ?: refreshFocusRequester
     // Первый чип фильтров: «вправо» из поля поиска ведёт сюда
     val firstFilterFocusRequester = remember { FocusRequester() }
+    // Первый канал сетки: «вниз» из поля поиска ведёт сюда
+    val firstChannelFocusRequester = remember { FocusRequester() }
+    // Акцент на «Обновить» только под фокусом пульта
+    var refreshFocused by remember { mutableStateOf(false) }
 
     var selectedGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -276,13 +280,14 @@ fun TvGuideScreen(
                     onClick = onRefreshEpg,
                     enabled = !isRefreshingEpg,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = WarmOrange,
-                        contentColor = ObsidianBg
+                        containerColor = if (refreshFocused) WarmOrange else CardSurface,
+                        contentColor = if (refreshFocused) ObsidianBg else TextPrimary
                     ),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier
                         .focusRequester(refreshRequester)
+                        .onFocusChanged { refreshFocused = it.isFocused }
                         .minimumInteractiveComponentSize()
                         .testTag("guide_refresh_button")
                 ) {
@@ -390,9 +395,14 @@ fun TvGuideScreen(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
                                 when (event.key) {
-                                    // Вниз — к сетке передач
+                                    // Вниз — на первый канал сетки, а не «куда-нибудь»
                                     Key.DirectionDown -> {
-                                        focusManager.moveFocus(FocusDirection.Down)
+                                        val moved = runCatching {
+                                            firstChannelFocusRequester.requestFocus()
+                                        }.isSuccess
+                                        if (!moved) {
+                                            focusManager.moveFocus(FocusDirection.Down)
+                                        }
                                         true
                                     }
                                     // Вправо — на чипы фильтров (текстовое поле больше не «залипает»)
@@ -467,6 +477,11 @@ fun TvGuideScreen(
                     GuideChannelRow(
                         channel = channel,
                         programs = channelPrograms,
+                        focusRequester = if (channel.id == visibleChannels.firstOrNull()?.id) {
+                            firstChannelFocusRequester
+                        } else {
+                            null
+                        },
                         channelColWidth = channelColWidth,
                         rowHeight = rowHeight,
                         windowStartMs = windowStartMs,
@@ -610,6 +625,7 @@ private fun TimeAxisHeaderRow(
 private fun GuideChannelRow(
     channel: ChannelEntity,
     programs: List<EpgProgramEntity>,
+    focusRequester: FocusRequester? = null,
     channelColWidth: Dp,
     rowHeight: Dp,
     windowStartMs: Long,
@@ -641,6 +657,7 @@ private fun GuideChannelRow(
             modifier = Modifier
                 .width(channelColWidth)
                 .fillMaxHeight()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { channelFocused = it.isFocused }
                 .testTag("guide_channel_${channel.id}")
         ) {

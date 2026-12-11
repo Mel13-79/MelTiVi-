@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -313,7 +314,8 @@ private fun TvChannelsContent(
                 .weight(0.20f)
                 .fillMaxHeight()
                 .background(ObsidianSurface.copy(alpha = panelAlpha))
-                .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+                // Списки начинаются чуть ниже верхней кромки, а не впритык к ней
+                .padding(start = 8.dp, end = 8.dp, top = 56.dp, bottom = 12.dp)
         ) {
             Text(
                 text = stringResource(R.string.channels_categories_title),
@@ -356,11 +358,12 @@ private fun TvChannelsContent(
                             isFocused -> WarmOrange.copy(alpha = 0.85f)
                             isSelected -> WarmOrangeSoft.copy(alpha = 0.28f)
                             else -> Color.Transparent
-                        }
+                        },
+                        border = if (isFocused) BorderStroke(2.dp, TextPrimary) else null
                     ) {
                         Text(
                             text = section.groupName,
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            style = MaterialTheme.typography.titleSmall.copy(
                                 color = when {
                                     isFocused -> ObsidianBg
                                     isSelected -> WarmOrange
@@ -385,7 +388,8 @@ private fun TvChannelsContent(
                 .weight(0.30f)
                 .fillMaxHeight()
                 .background(ObsidianSurface.copy(alpha = panelAlpha))
-                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+                // Синхронно с категориями: список каналов тоже опускаем
+                .padding(start = 4.dp, end = 8.dp, top = 56.dp, bottom = 12.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -522,7 +526,9 @@ private fun TvChannelsContent(
                                 hasFocus -> WarmOrange.copy(alpha = 0.85f)
                                 isFocused -> WarmOrangeSoft.copy(alpha = 0.22f)
                                 else -> Color.Transparent
-                            }
+                            },
+                            // Фокус пульта в тёмной теме виден чётко: светлая рамка
+                            border = if (hasFocus) BorderStroke(2.dp, TextPrimary) else null
                         ) {
                             Row(
                                 modifier = Modifier
@@ -616,12 +622,13 @@ private fun TvChannelsContent(
 
             // --- Сетка EPG (65% высоты правой части) ---
             TvChannelEpgGrid(
-                channel = spotlightChannel,
-                programs = spotlightChannel?.let { epgProgramsByChannel[it.id] }.orEmpty(),
+                channels = currentGroupChannels,
+                epgProgramsByChannel = epgProgramsByChannel,
+                spotlightChannelId = spotlightChannel?.id,
                 currentTimeMs = currentTimeMs,
                 focusRequester = epgFocusRequester,
-                leftFocusRequester = spotlightChannel?.let { channelFocusRequesters[it.id] },
-                onProgramClick = { spotlightChannel?.let(onChannelClick) },
+                channelRequesterFor = { id -> channelFocusRequesters[id] },
+                onProgramClick = { channel, _ -> onChannelClick(channel) },
                 modifier = Modifier
                     .weight(0.65f)
                     .fillMaxWidth()
@@ -634,31 +641,47 @@ private fun TvChannelsContent(
 
 
 /**
- * Сетка телепрограммы под превью в стиле TiViMate: горизонтальная шкала времени,
- * под ней прямоугольники передач вдоль оси времени и вертикальная линия «сейчас».
+ * Сетка телепрограмм под превью в стиле TiViMate: под общей шкалой времени идёт
+ * вертикальный список ВСЕХ каналов категории, у каждого — своя дорожка передач.
  */
 @Composable
 private fun TvChannelEpgGrid(
-    channel: ChannelEntity?,
-    programs: List<EpgProgramEntity>,
+    channels: List<ChannelEntity>,
+    epgProgramsByChannel: Map<Long, List<EpgProgramEntity>>,
+    spotlightChannelId: Long?,
     currentTimeMs: Long,
     focusRequester: FocusRequester,
-    leftFocusRequester: FocusRequester?,
-    onProgramClick: () -> Unit,
+    channelRequesterFor: (Long) -> FocusRequester?,
+    onProgramClick: (ChannelEntity, EpgProgramEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val panelAlpha = LocalInterfaceTransparency.current
     // Окно сетки: от начала текущего часа, 6 слотов по 30 минут = 3 часа
     val windowStart = (currentTimeMs / HOUR_MS) * HOUR_MS
     val windowSpanMs = EPG_SLOT_COUNT.toLong() * EPG_SLOT_MINUTES * MINUTE_MS
+    val windowEnd = windowStart + windowSpanMs
+    val listState = rememberLazyListState()
+
+    // Держим выделенный канал в зоне видимости сетки
+    val spotlightIndex = channels.indexOfFirst { it.id == spotlightChannelId }
+    LaunchedEffect(spotlightChannelId, channels.size) {
+        if (spotlightIndex >= 0) {
+            runCatching { listState.scrollToItem(spotlightIndex) }
+        }
+    }
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(CardSurfaceSemi)
     ) {
-        // --- Шкала времени: подписи каждые 30 минут ---
-        Row(modifier = Modifier.fillMaxWidth()) {
+        // --- Шкала времени: подписи каждые 30 минут, со сдвигом под колонку каналов ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ObsidianSurface.copy(alpha = panelAlpha))
+        ) {
+            Spacer(modifier = Modifier.width(EpgChannelColWidth))
             repeat(EPG_SLOT_COUNT) { i ->
                 Text(
                     text = RussianFormatters.formatShortTime(
@@ -668,78 +691,175 @@ private fun TvChannelEpgGrid(
                     color = if (i == 0) WarmOrange else TextMuted,
                     modifier = Modifier
                         .weight(1f)
-                        .background(ObsidianSurface.copy(alpha = panelAlpha))
                         .padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
                 )
             }
         }
 
-        val visiblePrograms = if (channel == null) {
-            emptyList()
-        } else {
-            programs.filter {
-                it.endTimeMs > windowStart && it.startTimeMs < windowStart + windowSpanMs
-            }.sortedBy { it.startTimeMs }
-        }
-
-        when {
-            channel == null -> {
-                EpgGridEmpty(
-                    text = stringResource(R.string.channels_select_channel_preview),
-                    focusRequester = focusRequester,
-                    leftFocusRequester = leftFocusRequester,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-            }
-
-            // Передач нет — заглушка
-            visiblePrograms.isEmpty() -> {
-                EpgGridEmpty(
-                    text = stringResource(R.string.guide_no_programs_for_channel),
-                    focusRequester = focusRequester,
-                    leftFocusRequester = leftFocusRequester,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-            }
-
-            else -> TvChannelEpgTimeline(
-                programs = visiblePrograms,
-                windowStart = windowStart,
-                windowSpanMs = windowSpanMs,
-                currentTimeMs = currentTimeMs,
+        if (channels.isEmpty()) {
+            EpgGridEmpty(
+                text = stringResource(R.string.channels_select_channel_preview),
                 focusRequester = focusRequester,
-                leftFocusRequester = leftFocusRequester,
-                onProgramClick = onProgramClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             )
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                items(items = channels, key = { it.id }) { channel ->
+                    val isSpotlight = channel.id == spotlightChannelId
+                    val channelPrograms = remember(
+                        epgProgramsByChannel[channel.id],
+                        windowStart,
+                        windowEnd
+                    ) {
+                        epgProgramsByChannel[channel.id]
+                            ?.filter { it.endTimeMs > windowStart && it.startTimeMs < windowEnd }
+                            ?.sortedBy { it.startTimeMs }
+                            ?: emptyList()
+                    }
+
+                    EpgChannelRow(
+                        channel = channel,
+                        programs = channelPrograms,
+                        isSpotlight = isSpotlight,
+                        windowStart = windowStart,
+                        windowSpanMs = windowSpanMs,
+                        currentTimeMs = currentTimeMs,
+                        // Из списка каналов «вправо» ведёт в передачу выделенного канала
+                        entryFocusRequester = if (isSpotlight) focusRequester else null,
+                        leftFocusRequester = channelRequesterFor(channel.id),
+                        onProgramClick = { program -> onProgramClick(channel, program) }
+                    )
+                    HorizontalDivider(color = OutlineSubtle.copy(alpha = 0.45f), thickness = 1.dp)
+                }
+            }
+        }
+    }
+}
+
+/** Строка сетки: название канала слева и дорожка его передач справа. */
+@Composable
+private fun EpgChannelRow(
+    channel: ChannelEntity,
+    programs: List<EpgProgramEntity>,
+    isSpotlight: Boolean,
+    windowStart: Long,
+    windowSpanMs: Long,
+    currentTimeMs: Long,
+    entryFocusRequester: FocusRequester?,
+    leftFocusRequester: FocusRequester?,
+    onProgramClick: (EpgProgramEntity) -> Unit
+) {
+    // Если у выделенного канала передач нет, вход справа держим на самой строке,
+    // иначе epgFocusRequester ни к чему не привязан и переход «вправо» ломается.
+    val rowEntryRequester = if (programs.isEmpty()) entryFocusRequester else null
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(EpgRowHeight)
+            .then(
+                if (rowEntryRequester != null) {
+                    Modifier
+                        .focusRequester(rowEntryRequester)
+                        .focusable()
+                        .focusProperties {
+                            if (leftFocusRequester != null) left = leftFocusRequester
+                        }
+                } else {
+                    Modifier
+                }
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .width(EpgChannelColWidth)
+                .fillMaxHeight()
+                .padding(start = 6.dp, end = 6.dp)
+        ) {
+            ChannelLogo(
+                channelName = channel.name,
+                logoUrl = channel.logoUrl,
+                cornerRadius = 6.dp,
+                contentPadding = 3.dp,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = if (isSpotlight) WarmOrange else TextSecondary,
+                    fontWeight = if (isSpotlight) FontWeight.Bold else FontWeight.Normal
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(OutlineSubtle)
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            if (programs.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.guide_no_programs_for_channel),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 8.dp)
+                )
+            } else {
+                EpgTimelineRow(
+                    programs = programs,
+                    windowStart = windowStart,
+                    windowSpanMs = windowSpanMs,
+                    currentTimeMs = currentTimeMs,
+                    entryFocusRequester = entryFocusRequester,
+                    leftFocusRequester = leftFocusRequester,
+                    onProgramClick = onProgramClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .padding(top = 3.dp, bottom = 3.dp)
+                )
+            }
         }
     }
 }
 
 /**
- * Передачи канала, разложенные по горизонтальной оси времени окна сетки.
+ * Передачи одного канала, разложенные по горизонтальной оси времени окна сетки.
  * Ширина блока пропорциональна длительности передачи.
  */
 @Composable
-private fun TvChannelEpgTimeline(
+private fun EpgTimelineRow(
     programs: List<EpgProgramEntity>,
     windowStart: Long,
     windowSpanMs: Long,
     currentTimeMs: Long,
-    focusRequester: FocusRequester,
+    entryFocusRequester: FocusRequester?,
     leftFocusRequester: FocusRequester?,
-    onProgramClick: () -> Unit,
+    onProgramClick: (EpgProgramEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(
-        modifier = modifier.padding(top = 4.dp, bottom = 4.dp)
-    ) {
+    BoxWithConstraints(modifier = modifier) {
         val spanDp = maxWidth
         val nowFraction =
             ((currentTimeMs - windowStart).toFloat() / windowSpanMs.toFloat()).coerceIn(0f, 1f)
@@ -757,9 +877,15 @@ private fun TvChannelEpgTimeline(
             val isPast = program.endTimeMs <= currentTimeMs
             var focused by remember(program.id) { mutableStateOf(false) }
             val programFocusRequester = remember(program.id) { FocusRequester() }
+            // Первая передача выделенного канала принимает фокус при входе справа
+            val requester = if (index == 0 && entryFocusRequester != null) {
+                entryFocusRequester
+            } else {
+                programFocusRequester
+            }
 
             Surface(
-                onClick = onProgramClick,
+                onClick = { onProgramClick(program) },
                 shape = RoundedCornerShape(6.dp),
                 color = when {
                     focused -> WarmOrange
@@ -776,8 +902,7 @@ private fun TvChannelEpgTimeline(
                     // Короткая передача не должна схлопнуться в ноль
                     .width(((spanDp * widthFraction) - 2.dp).coerceAtLeast(2.dp))
                     .fillMaxHeight()
-                    // Первая передача принимает фокус при входе справа из списка каналов
-                    .focusRequester(if (index == 0) focusRequester else programFocusRequester)
+                    .focusRequester(requester)
                     .onFocusChanged { focused = it.isFocused }
                     .focusProperties {
                         if (leftFocusRequester != null) left = leftFocusRequester
@@ -787,7 +912,7 @@ private fun TvChannelEpgTimeline(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Text(
                         text = RussianFormatters.formatShortTime(program.startTimeMs),
@@ -806,7 +931,7 @@ private fun TvChannelEpgTimeline(
                             },
                             fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
                         ),
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
@@ -851,6 +976,12 @@ private fun EpgGridEmpty(
         )
     }
 }
+
+/** Колонка названий каналов внутри сетки EPG. */
+private val EpgChannelColWidth = 108.dp
+
+/** Высота одной строки-канала в сетке EPG. */
+private val EpgRowHeight = 46.dp
 
 /** Длительность одного слота шкалы времени, минут. */
 private const val EPG_SLOT_MINUTES = 30

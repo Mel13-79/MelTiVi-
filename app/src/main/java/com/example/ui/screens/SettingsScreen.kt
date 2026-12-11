@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,11 +107,16 @@ fun SettingsScreen(
             itemRequesters[index]
         }
 
-    // Вход на экран и возврат из подраздела: курсор на пункт списка
-    LaunchedEffect(opened, focusIndex, uiMode) {
-        if (uiMode == AppUiMode.TvUi && opened < 0) {
-            delay(80)
-            runCatching { listRequesterAt(focusIndex).requestFocus() }
+    // Вход на экран и возврат из подраздела (opened снова -1): курсор на пункт списка.
+    // После возврата LazyColumn собирается заново, поэтому пробуем несколько раз,
+    // пока элемент не появится в композиции.
+    LaunchedEffect(opened, uiMode) {
+        if (uiMode != AppUiMode.TvUi || opened >= 0) return@LaunchedEffect
+        repeat(6) {
+            delay(60)
+            if (runCatching { listRequesterAt(focusIndex).requestFocus() }.isSuccess) {
+                return@LaunchedEffect
+            }
         }
     }
 
@@ -311,6 +317,13 @@ private fun SettingsItem(title: String, focusRequester: FocusRequester? = null, 
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (focused) WarmOrange else Color.Transparent)
+            .then(
+                if (focused) {
+                    Modifier.border(2.dp, TextPrimary, RoundedCornerShape(12.dp))
+                } else {
+                    Modifier
+                }
+            )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
