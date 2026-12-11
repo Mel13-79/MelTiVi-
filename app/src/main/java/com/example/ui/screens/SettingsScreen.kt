@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,12 +37,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -107,6 +116,11 @@ fun SettingsScreen(
             itemRequesters[index]
         }
 
+    val firstItemRequester = listRequesterAt(0)
+    val lastItemRequester = listRequesterAt(SettingsSections.lastIndex)
+    val settingsListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
     // Вход на экран и возврат из подраздела (opened снова -1): курсор на пункт списка.
     // После возврата LazyColumn собирается заново, поэтому пробуем несколько раз,
     // пока элемент не появится в композиции.
@@ -145,13 +159,37 @@ fun SettingsScreen(
 
         if (opened < 0) {
             LazyColumn(
+                state = settingsListState,
                 modifier = Modifier.widthIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(SettingsSections) { index, title ->
                     SettingsItem(
                         title = title,
-                        focusRequester = listRequesterAt(index)
+                        focusRequester = listRequesterAt(index),
+                        onKeyEvent = { event ->
+                            when {
+                                index == SettingsSections.lastIndex &&
+                                    event.type == KeyEventType.KeyDown &&
+                                    event.key == Key.DirectionDown -> {
+                                    scope.launch {
+                                        settingsListState.animateScrollToItem(0)
+                                        runCatching { firstItemRequester.requestFocus() }
+                                    }
+                                    true
+                                }
+                                index == 0 &&
+                                    event.type == KeyEventType.KeyDown &&
+                                    event.key == Key.DirectionUp -> {
+                                    scope.launch {
+                                        settingsListState.animateScrollToItem(SettingsSections.lastIndex)
+                                        runCatching { lastItemRequester.requestFocus() }
+                                    }
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
                     ) {
                         onLastIndexChange(index)
                         when (index) {
@@ -310,7 +348,12 @@ private fun ThemeMode.displayName(): String = when (this) {
 }
 
 @Composable
-private fun SettingsItem(title: String, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
+private fun SettingsItem(
+    title: String,
+    focusRequester: FocusRequester? = null,
+    onKeyEvent: ((KeyEvent) -> Boolean)? = null,
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
@@ -326,6 +369,7 @@ private fun SettingsItem(title: String, focusRequester: FocusRequester? = null, 
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
+            .then(if (onKeyEvent != null) Modifier.onPreviewKeyEvent(onKeyEvent) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.CenterStart

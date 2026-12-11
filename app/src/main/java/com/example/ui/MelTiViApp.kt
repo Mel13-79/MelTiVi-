@@ -517,6 +517,8 @@ private fun TvNavigationRail(
     contentFocusRequester: FocusRequester? = null
 ) {
     val current = selectedTab.menuTab()
+    val firstItemRequester = remember { FocusRequester() }
+    val lastItemRequester = requesters[MainTab.SETTINGS]
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -540,6 +542,8 @@ private fun TvNavigationRail(
             label = "Поиск",
             selected = false,
             tag = "nav_search",
+            focusRequester = firstItemRequester,
+            wrapUpRequester = lastItemRequester,
             rightFocusRequester = contentFocusRequester
         ) { onTabSelected(MainTab.HOME) }
         listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES).forEach { tab ->
@@ -559,6 +563,7 @@ private fun TvNavigationRail(
             selected = current == MainTab.SETTINGS,
             tag = MainTab.SETTINGS.testTag,
             focusRequester = requesters[MainTab.SETTINGS],
+            wrapDownRequester = firstItemRequester,
             rightFocusRequester = contentFocusRequester
         ) { onTabSelected(MainTab.SETTINGS) }
     }
@@ -572,6 +577,8 @@ private fun TvMenuItem(
     selected: Boolean,
     tag: String,
     focusRequester: FocusRequester? = null,
+    wrapUpRequester: FocusRequester? = null,
+    wrapDownRequester: FocusRequester? = null,
     rightFocusRequester: FocusRequester? = null,
     onClick: () -> Unit
 ) {
@@ -602,7 +609,21 @@ private fun TvMenuItem(
             // фокус повторно собственной обработкой.
             .onPreviewKeyEvent { event ->
                 val target = rightFocusRequester
+                val upWrapTarget = wrapUpRequester
+                val downWrapTarget = wrapDownRequester
                 when {
+                    upWrapTarget != null &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionUp -> {
+                        runCatching { upWrapTarget.requestFocus() }
+                        true
+                    }
+                    downWrapTarget != null &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionDown -> {
+                        runCatching { downWrapTarget.requestFocus() }
+                        true
+                    }
                     target == null || event.key != Key.DirectionRight -> false
                     event.type == KeyEventType.KeyDown -> {
                         val moved = runCatching { target.requestFocus() }.isSuccess

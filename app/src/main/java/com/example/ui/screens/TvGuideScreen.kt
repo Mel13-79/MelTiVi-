@@ -26,6 +26,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,6 +177,8 @@ fun TvGuideScreen(
     val firstFilterFocusRequester = remember { FocusRequester() }
     // Первый канал сетки: «вниз» из поля поиска ведёт сюда
     val firstChannelFocusRequester = remember { FocusRequester() }
+    val lastChannelFocusRequester = remember { FocusRequester() }
+    val guideListState = rememberLazyListState()
     // Акцент на «Обновить» только под фокусом пульта
     var refreshFocused by remember { mutableStateOf(false) }
 
@@ -461,13 +465,14 @@ fun TvGuideScreen(
 
             // Виртуализованная сетка строк каналов с их передачами по времени
             LazyColumn(
+                state = guideListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                items(
+                itemsIndexed(
                     items = visibleChannels,
-                    key = { it.id }
-                ) { channel ->
+                    key = { _, channel -> channel.id }
+                ) { index, channel ->
                     val channelPrograms = remember(epgProgramsByChannel[channel.id], windowStartMs, windowEndMs) {
                         epgProgramsByChannel[channel.id]
                             ?.filter { it.endTimeMs > windowStartMs && it.startTimeMs < windowEndMs }
@@ -477,10 +482,24 @@ fun TvGuideScreen(
                     GuideChannelRow(
                         channel = channel,
                         programs = channelPrograms,
-                        focusRequester = if (channel.id == visibleChannels.firstOrNull()?.id) {
-                            firstChannelFocusRequester
-                        } else {
-                            null
+                        focusRequester = when {
+                            index == 0 -> firstChannelFocusRequester
+                            index == visibleChannels.lastIndex -> lastChannelFocusRequester
+                            else -> null
+                        },
+                        isFirstChannel = index == 0,
+                        isLastChannel = index == visibleChannels.lastIndex,
+                        onWrapToFirst = {
+                            scope.launch {
+                                guideListState.animateScrollToItem(0)
+                                runCatching { firstChannelFocusRequester.requestFocus() }
+                            }
+                        },
+                        onWrapToLast = {
+                            scope.launch {
+                                guideListState.animateScrollToItem(visibleChannels.lastIndex)
+                                runCatching { lastChannelFocusRequester.requestFocus() }
+                            }
                         },
                         channelColWidth = channelColWidth,
                         rowHeight = rowHeight,
@@ -637,7 +656,11 @@ private fun GuideChannelRow(
     horizontalScroll: ScrollState,
     uiMode: AppUiMode,
     onChannelClick: () -> Unit,
-    onProgramClick: (EpgProgramEntity) -> Unit
+    onProgramClick: (EpgProgramEntity) -> Unit,
+    isFirstChannel: Boolean = false,
+    isLastChannel: Boolean = false,
+    onWrapToFirst: () -> Unit = {},
+    onWrapToLast: () -> Unit = {}
 ) {
     var channelFocused by remember { mutableStateOf(false) }
 
@@ -645,6 +668,23 @@ private fun GuideChannelRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(rowHeight)
+            .onPreviewKeyEvent { event ->
+                when {
+                    isLastChannel &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionDown -> {
+                        onWrapToFirst()
+                        true
+                    }
+                    isFirstChannel &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionUp -> {
+                        onWrapToLast()
+                        true
+                    }
+                    else -> false
+                }
+            }
             .padding(start = if (uiMode == AppUiMode.TvUi) 24.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

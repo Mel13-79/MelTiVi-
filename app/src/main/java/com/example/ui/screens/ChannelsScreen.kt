@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -59,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -111,6 +113,7 @@ import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.ChannelGroupSection
 import com.example.ui.viewmodel.ChannelNowNext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.onFocusChanged
 
@@ -233,6 +236,10 @@ private fun TvChannelsContent(
     val epgFocusRequester = remember { FocusRequester() }
     // Requester'ы каналов по id: из EPG по «влево» возвращаемся на текущий канал
     val channelFocusRequesters = remember(activePlaylist.id) { mutableMapOf<Long, FocusRequester>() }
+    val categoryLastItemRequester = remember { FocusRequester() }
+    val channelFirstItemRequester = remember { FocusRequester() }
+    val channelLastItemRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     val categoryListState = rememberLazyListState()
     val channelListState = rememberLazyListState()
     var initialScrollDone by rememberSaveable(activePlaylist.id) { mutableStateOf(false) }
@@ -334,21 +341,51 @@ private fun TvChannelsContent(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                items(items = displaySections, key = { it.groupId }) { section ->
+                itemsIndexed(
+                    items = displaySections,
+                    key = { _, section -> section.groupId }
+                ) { index, section ->
                     val isSelected = section.groupId == selectedTvGroupId
                     val groupFocusRequester = remember { FocusRequester() }
-                    val isFirstSection = section.groupId == displaySections.firstOrNull()?.groupId
+                    val isFirstCategory = index == 0
+                    val isLastCategory = index == displaySections.lastIndex
+                    val effectiveGroupFocusRequester = when {
+                        isFirstCategory -> firstCategoryRequester
+                        isLastCategory -> categoryLastItemRequester
+                        else -> groupFocusRequester
+                    }
                     var isFocused by remember { mutableStateOf(false) }
 
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(
-                                if (isFirstSection) firstCategoryRequester else groupFocusRequester
-                            )
+                            .focusRequester(effectiveGroupFocusRequester)
                             .onFocusChanged {
                                 isFocused = it.isFocused
                                 if (it.isFocused) selectedTvGroupId = section.groupId
+                            }
+                            .onPreviewKeyEvent { event ->
+                                when {
+                                    isLastCategory &&
+                                        event.type == KeyEventType.KeyDown &&
+                                        event.key == Key.DirectionDown -> {
+                                        scope.launch {
+                                            categoryListState.animateScrollToItem(0)
+                                            runCatching { firstCategoryRequester.requestFocus() }
+                                        }
+                                        true
+                                    }
+                                    isFirstCategory &&
+                                        event.type == KeyEventType.KeyDown &&
+                                        event.key == Key.DirectionUp -> {
+                                        scope.launch {
+                                            categoryListState.animateScrollToItem(displaySections.lastIndex)
+                                            runCatching { categoryLastItemRequester.requestFocus() }
+                                        }
+                                        true
+                                    }
+                                    else -> false
+                                }
                             }
                             .focusable()
                             .focusProperties { left = FocusRequester.Cancel }
@@ -498,22 +535,54 @@ private fun TvChannelsContent(
                     items(items = currentGroupChannels, key = { it.id }) { channel ->
                         val index = currentGroupChannels.indexOfFirst { it.id == channel.id }
                         val isFocused = index == focusedChannelIndex
-                        val channelFocusRequester = remember(channel.id) { FocusRequester() }
+                        val perChannelFocusRequester = remember(channel.id) { FocusRequester() }
+                        val isFirstChannel = index == 0
+                        val isLastChannel = index == currentGroupChannels.lastIndex
+                        val effectiveChannelFocusRequester = when {
+                            isFirstChannel -> channelFirstItemRequester
+                            isLastChannel -> channelLastItemRequester
+                            else -> perChannelFocusRequester
+                        }
                         var hasFocus by remember { mutableStateOf(false) }
 
                         // Регистрируем requester канала, чтобы из EPG можно было вернуться влево
                         SideEffect {
-                            channelFocusRequesters[channel.id] = channelFocusRequester
+                            channelFocusRequesters[channel.id] = effectiveChannelFocusRequester
                         }
 
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(channelFocusRequester)
+                                .focusRequester(effectiveChannelFocusRequester)
                                 .onFocusChanged {
                                     hasFocus = it.isFocused
                                     // Смена фокуса сразу обновляет превью и сетку EPG справа
                                     if (it.isFocused) focusedChannelIndex = index
+                                }
+                                .onPreviewKeyEvent { event ->
+                                    when {
+                                        isLastChannel &&
+                                            event.type == KeyEventType.KeyDown &&
+                                            event.key == Key.DirectionDown -> {
+                                            scope.launch {
+                                                focusedChannelIndex = 0
+                                                channelListState.animateScrollToItem(0)
+                                                runCatching { channelFirstItemRequester.requestFocus() }
+                                            }
+                                            true
+                                        }
+                                        isFirstChannel &&
+                                            event.type == KeyEventType.KeyDown &&
+                                            event.key == Key.DirectionUp -> {
+                                            scope.launch {
+                                                focusedChannelIndex = currentGroupChannels.lastIndex
+                                                channelListState.animateScrollToItem(currentGroupChannels.lastIndex)
+                                                runCatching { channelLastItemRequester.requestFocus() }
+                                            }
+                                            true
+                                        }
+                                        else -> false
+                                    }
                                 }
                                 .clickable { onChannelClick(channel) }
                                 .focusable()
