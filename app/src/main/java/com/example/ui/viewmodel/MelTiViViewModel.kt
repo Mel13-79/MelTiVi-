@@ -75,6 +75,10 @@ data class EpgLoadProgress(
 @OptIn(ExperimentalCoroutinesApi::class)
 class MelTiViViewModel(application: Application) : AndroidViewModel(application) {
 
+    private companion object {
+        const val EPG_AUTO_REFRESH_THRESHOLD_MS = 6L * 60 * 60 * 1000L
+    }
+
     private val database = MelTiViDatabase.getInstance(application)
     private val preferences = PlaybackPreferences(application)
     private val themeSettingsRepository = ThemeSettingsRepository(application)
@@ -295,6 +299,30 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
 
     private val _infoMessage = MutableStateFlow<String?>(null)
     val infoMessage: StateFlow<String?> = _infoMessage.asStateFlow()
+
+    /**
+     * Автоматическое фоновое обновление EPG активного плейлиста: при запуске приложения
+     * и при смене плейлиста, если телегид ни разу не загружался или загружался больше
+     * 6 часов назад. После успешной загрузки репозиторий обновляет epgUpdatedAt,
+     * поэтому повторного запуска по новому значению activePlaylist не происходит.
+     * Плейлисты без EPG-ссылки пропускаем, чтобы не показывать ошибку загрузки.
+     */
+    init {
+        viewModelScope.launch {
+            activePlaylist.collect { playlist ->
+                val updatedAt = playlist?.epgUpdatedAt
+                val isStale = updatedAt == null ||
+                    System.currentTimeMillis() - updatedAt > EPG_AUTO_REFRESH_THRESHOLD_MS
+                if (playlist != null &&
+                    !playlist.epgUrl.isNullOrBlank() &&
+                    isStale &&
+                    !_isRefreshingEpg.value
+                ) {
+                    refreshEpg(playlist.id)
+                }
+            }
+        }
+    }
 
     // --- Текущий воспроизводимый канал и очередь переключения ---
 
