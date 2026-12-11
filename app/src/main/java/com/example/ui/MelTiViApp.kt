@@ -197,6 +197,8 @@ fun MelTiViApp(
                 var settingsIndex by rememberSaveable { mutableIntStateOf(-1) }
                 var initialTabResolved by rememberSaveable { mutableStateOf(false) }
                 var settingsTargetPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+                var showSearchInTv by remember { mutableStateOf(false) }
+                val searchMenuFocusRequester = remember { FocusRequester() }
 
                 // Если сохранённых плейлистов ещё нет, открываем сразу вкладку «Плейлисты»
                 LaunchedEffect(playlists) {
@@ -252,7 +254,11 @@ fun MelTiViApp(
                                 lastWatchedChannel = lastWatchedChannel,
                                 selectedGroupId = selectedGroupId,
                                 searchQuery = searchQuery,
-                                showSearchBarInTv = false,
+                                showSearchBarInTv = showSearchInTv,
+                                onCloseSearchBar = {
+                                    showSearchInTv = false
+                                    runCatching { searchMenuFocusRequester.requestFocus() }
+                                },
                                 onSelectGroup = viewModel::selectGroup,
                                 onSearchQueryChange = viewModel::updateSearchQuery,
                                 onChannelClick = openChannelInPlayer,
@@ -382,6 +388,8 @@ fun MelTiViApp(
                                 selectedTab = selectedTab,
                                 transparency = themeSettings.transparency,
                                 contentFocusRequester = contentFocusRequester,
+                                searchMenuFocusRequester = searchMenuFocusRequester,
+                                onShowSearchBarChange = { showSearchInTv = it },
                                 onTabSelected = { tab ->
                                     settingsIndex = -1
                                     selectedTab = tab
@@ -513,11 +521,13 @@ private fun TvNavigationRail(
     onTabSelected: (MainTab) -> Unit,
     requesters: Map<MainTab, FocusRequester>,
     onMenuFocusChange: (Boolean) -> Unit,
+    searchMenuFocusRequester: FocusRequester,
     transparency: Float = 1f,
-    contentFocusRequester: FocusRequester? = null
+    contentFocusRequester: FocusRequester? = null,
+    onShowSearchBarChange: (Boolean) -> Unit = {}
 ) {
     val current = selectedTab.menuTab()
-    val firstItemRequester = remember { FocusRequester() }
+    val firstItemRequester = searchMenuFocusRequester
     val lastItemRequester = requesters[MainTab.SETTINGS]
     Column(
         modifier = Modifier
@@ -545,7 +555,7 @@ private fun TvNavigationRail(
             focusRequester = firstItemRequester,
             wrapUpRequester = lastItemRequester,
             rightFocusRequester = contentFocusRequester
-        ) { onTabSelected(MainTab.HOME) }
+        ) { onShowSearchBarChange(true); onTabSelected(MainTab.HOME) }
         listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES).forEach { tab ->
             TvMenuItem(
                 icon = if (current == tab) tab.selectedIcon else tab.unselectedIcon,
@@ -554,7 +564,7 @@ private fun TvNavigationRail(
                 tag = tab.testTag,
                 focusRequester = requesters[tab],
                 rightFocusRequester = contentFocusRequester
-            ) { onTabSelected(tab) }
+            ) { onShowSearchBarChange(false); onTabSelected(tab) }
         }
         Spacer(modifier = Modifier.weight(1f))
         TvMenuItem(
@@ -565,7 +575,7 @@ private fun TvNavigationRail(
             focusRequester = requesters[MainTab.SETTINGS],
             wrapDownRequester = firstItemRequester,
             rightFocusRequester = contentFocusRequester
-        ) { onTabSelected(MainTab.SETTINGS) }
+        ) { onShowSearchBarChange(false); onTabSelected(MainTab.SETTINGS) }
     }
 }
 

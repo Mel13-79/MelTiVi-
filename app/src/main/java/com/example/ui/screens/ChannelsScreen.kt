@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,6 +143,7 @@ fun ChannelsScreen(
     onToggleFavorite: (ChannelEntity) -> Unit,
     onNavigateToPlaylists: () -> Unit,
     firstContentFocusRequester: FocusRequester? = null,
+    onCloseSearchBar: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiMode = LocalAppUiMode.current
@@ -167,6 +170,7 @@ fun ChannelsScreen(
             lastWatchedChannel = lastWatchedChannel,
             searchQuery = searchQuery,
             showSearchBar = showSearchBarInTv,
+            onCloseSearchBar = onCloseSearchBar,
             onSearchQueryChange = onSearchQueryChange,
             onChannelClick = { ch -> onChannelClick(ch, filteredChannels) },
             onToggleFavorite = onToggleFavorite,
@@ -215,6 +219,7 @@ private fun TvChannelsContent(
     onChannelClick: (ChannelEntity) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
     firstContentFocusRequester: FocusRequester? = null,
+    onCloseSearchBar: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -278,6 +283,9 @@ private fun TvChannelsContent(
         initialCategoryFocusDone = true
     }
 
+    // Back в режиме поиска: родитель гасит поле и возвращает фокус на «Поиск» в меню
+    BackHandler(enabled = showSearchBar) { onCloseSearchBar() }
+
     // Канал для предпросмотра: фокусированный в центральном списке
     val spotlightChannel = currentGroupChannels.getOrNull(focusedChannelIndex)
         ?: lastWatchedChannel
@@ -286,6 +294,7 @@ private fun TvChannelsContent(
     // При первом открытии — ставим фокус на последний просмотренный канал
     LaunchedEffect(groupedSections, lastWatchedChannel?.id, showSearchBar) {
         if (showSearchBar) {
+            delay(100)
             runCatching { searchFocusRequester.requestFocus() }
             return@LaunchedEffect
         }
@@ -494,6 +503,15 @@ private fun TvChannelsContent(
                                     Key.DirectionUp -> {
                                         focusManager.moveFocus(FocusDirection.Up)
                                         true
+                                    }
+                                    Key.DirectionLeft -> {
+                                        // Пустое поле + «Влево»: выход из поиска в меню
+                                        if (searchQuery.isEmpty()) {
+                                            onCloseSearchBar()
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     }
                                     else -> false
                                 }
