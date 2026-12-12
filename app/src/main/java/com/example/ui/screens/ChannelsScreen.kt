@@ -1244,6 +1244,18 @@ private fun TvChannelPreview(
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
                         )
+                        val description = current.description?.takeIf { it.isNotBlank() }
+                        if (description != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 } else {
                     Text(
