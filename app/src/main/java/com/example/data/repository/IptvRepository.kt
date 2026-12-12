@@ -180,7 +180,6 @@ class IptvRepository(
         // Резолвер строится один раз из соответствий каналов XMLTV (они предшествуют передачам).
         var resolver: Map<String, List<Long>>? = null
         var matchedCount = 0
-        var oldEpgDeleted = false
 
         epgDownloader.downloadAndParse(
             epgUrl,
@@ -206,6 +205,7 @@ class IptvRepository(
                 for (channelId in channelIds) {
                     entities.add(
                         EpgProgramEntity(
+                            id = epgProgramId(playlistId, channelId, prog.startTimeMs),
                             playlistId = playlistId,
                             channelId = channelId,
                             title = prog.title,
@@ -219,12 +219,8 @@ class IptvRepository(
             }
 
             if (entities.isNotEmpty()) {
-                // Удаляем старый кэш EPG только когда появились первые совпадения,
-                // чтобы при пустом/ошибочном файле сохранить прежние данные.
-                if (!oldEpgDeleted) {
-                    dao.deleteEpgByPlaylist(playlistId)
-                    oldEpgDeleted = true
-                }
+                // Старый кэш не удаляем: новые передачи встают на место старых
+                // (REPLACE по детерминированному id), экран не пустеет при обрыве.
                 entities.chunked(500).forEach { chunk ->
                     dao.insertEpgPrograms(chunk)
                 }
@@ -236,8 +232,25 @@ class IptvRepository(
             throw EpgLoadException(context.getString(R.string.error_empty_epg))
         }
 
+        // Чистим только уже закончившиеся передачи и только после полной загрузки:
+        // при обрыве выше старые данные остаются на экране.
+        dao.deleteOldEpgByPlaylist(playlistId, System.currentTimeMillis())
         dao.updatePlaylistEpgTimestamp(playlistId, System.currentTimeMillis())
         matchedCount
+    }
+
+    /**
+     * Детерминированный id передачи по плейлисту, каналу и времени начала.
+     * Первичный ключ EPG автогенерационный: без детерминированного id стратегия
+     * REPLACE никогда не срабатывает, и повторная загрузка плодит дубли передач.
+     * С таким id вставка той же передачи заменяет строку на месте.
+     */
+    private fun epgProgramId(playlistId: Long, channelId: Long, startTimeMs: Long): Long {
+        var hash = (playlistId * 31 + channelId) * 31 + (startTimeMs xor (startTimeMs ushr 32))
+        hash = (hash xor (hash ushr 30)) * -4658895280553007687L
+        hash = (hash xor (hash ushr 27)) * -7046029288634856821L
+        hash = hash xor (hash ushr 31)
+        return if (hash == 0L) 1L else hash
     }
 
     /**

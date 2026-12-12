@@ -91,6 +91,9 @@ interface MelTiViDao {
     @Query("DELETE FROM epg_programs WHERE playlist_id = :playlistId")
     suspend fun deleteEpgByPlaylist(playlistId: Long)
 
+    @Query("DELETE FROM epg_programs WHERE playlist_id = :playlistId AND end_time_ms < :currentTimeMs")
+    suspend fun deleteOldEpgByPlaylist(playlistId: Long, currentTimeMs: Long)
+
     /**
      * Полностью заменяет кэшированный телегид для плейлиста в одной транзакции.
      */

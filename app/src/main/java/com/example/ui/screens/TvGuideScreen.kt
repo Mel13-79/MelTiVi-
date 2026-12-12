@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,6 +102,7 @@ import com.example.ui.theme.WarmOrange
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.EpgLoadProgress
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -213,7 +215,12 @@ fun TvGuideScreen(
         val targetPx = with(density) { (nowOffsetDp - 48.dp).coerceAtLeast(0.dp).toPx() }.roundToInt()
         horizontalScroll.scrollTo(targetPx)
         if (uiMode == AppUiMode.TvUi && epgProgramsByChannel.isEmpty()) {
-            runCatching { refreshRequester.requestFocus() }
+            repeat(6) {
+                delay(60)
+                if (runCatching { firstChannelFocusRequester.requestFocus() }.isSuccess) {
+                    return@LaunchedEffect
+                }
+            }
         }
     }
 
@@ -368,12 +375,12 @@ fun TvGuideScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        if (isRefreshingEpg && epgProgramsByChannel.isEmpty()) {
+        if (isRefreshingEpg && epgProgramsByChannel.isEmpty() && visibleChannels.isEmpty()) {
             EpgLoadingState(
                 progress = epgLoadProgress,
                 modifier = Modifier.fillMaxSize()
             )
-        } else if (epgProgramsByChannel.isEmpty()) {
+        } else if (epgProgramsByChannel.isEmpty() && visibleChannels.isEmpty()) {
             GuideMessageState(
                 title = stringResource(R.string.guide_empty_programs_title),
                 subtitle = stringResource(R.string.guide_empty_programs_subtitle),
@@ -663,6 +670,21 @@ private fun GuideChannelRow(
     onWrapToLast: () -> Unit = {}
 ) {
     var channelFocused by remember { mutableStateOf(false) }
+    val channelCellRequester = remember(channel.id) { FocusRequester() }
+    val effectiveChannelRequester = focusRequester ?: channelCellRequester
+    val rowProgramRequester = remember(channel.id) { FocusRequester() }
+    val targetProgramIndex = if (programs.isEmpty()) {
+        -1
+    } else {
+        val liveIndex = programs.indexOfFirst {
+            it.startTimeMs <= currentTimeMs && it.endTimeMs > currentTimeMs
+        }
+        if (liveIndex >= 0) {
+            liveIndex
+        } else {
+            programs.indexOfFirst { it.startTimeMs > currentTimeMs }.takeIf { it >= 0 } ?: 0
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -697,7 +719,17 @@ private fun GuideChannelRow(
             modifier = Modifier
                 .width(channelColWidth)
                 .fillMaxHeight()
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .focusRequester(effectiveChannelRequester)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionRight &&
+                        targetProgramIndex >= 0
+                    ) {
+                        runCatching { rowProgramRequester.requestFocus() }.isSuccess
+                    } else {
+                        false
+                    }
+                }
                 .onFocusChanged { channelFocused = it.isFocused }
                 .testTag("guide_channel_${channel.id}")
         ) {
@@ -760,7 +792,7 @@ private fun GuideChannelRow(
                         )
                     }
                 } else {
-                    for (program in programs) {
+                    programs.forEachIndexed { programIndex, program ->
                         val clampedStart = program.startTimeMs.coerceAtLeast(windowStartMs)
                         val clampedEnd = program.endTimeMs.coerceAtMost(windowEndMs)
                         val startOffsetMinutes = (clampedStart - windowStartMs).toFloat() / 60_000f
@@ -777,6 +809,12 @@ private fun GuideChannelRow(
                             isPast = isPast,
                             currentTimeMs = currentTimeMs,
                             onClick = { onProgramClick(program) },
+                            focusRequester = if (programIndex == targetProgramIndex) rowProgramRequester else null,
+                            onLeftToChannel = if (programIndex == targetProgramIndex) {
+                                { runCatching { effectiveChannelRequester.requestFocus() } }
+                            } else {
+                                null
+                            },
                             modifier = Modifier
                                 .offset(x = blockX)
                                 .width(blockW)
@@ -806,6 +844,8 @@ private fun GuideProgramCell(
     isPast: Boolean,
     currentTimeMs: Long,
     onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    onLeftToChannel: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -831,6 +871,20 @@ private fun GuideProgramCell(
         color = bgColor,
         border = BorderStroke(if (isFocused || isLive) 1.5.dp else 1.dp, borderColor),
         modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                val leftAction = onLeftToChannel
+                if (leftAction != null &&
+                    event.type == KeyEventType.KeyDown &&
+                    event.key == Key.DirectionLeft
+                ) {
+                    leftAction()
+                    true
+                } else {
+                    false
+                }
+            }
             .onFocusChanged { isFocused = it.isFocused }
             .testTag("guide_program_${program.id}")
     ) {
