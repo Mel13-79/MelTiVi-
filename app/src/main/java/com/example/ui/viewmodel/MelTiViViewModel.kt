@@ -75,10 +75,6 @@ data class EpgLoadProgress(
 @OptIn(ExperimentalCoroutinesApi::class)
 class MelTiViViewModel(application: Application) : AndroidViewModel(application) {
 
-    private companion object {
-        const val EPG_AUTO_REFRESH_THRESHOLD_MS = 6L * 60 * 60 * 1000L
-    }
-
     private val database = MelTiViDatabase.getInstance(application)
     private val preferences = PlaybackPreferences(application)
     private val themeSettingsRepository = ThemeSettingsRepository(application)
@@ -103,6 +99,16 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
      */
     val themeSettings: StateFlow<ThemeSettings> = themeSettingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSettings())
+
+    /**
+     * Интервал автоматического обновления EPG в часах (0 — отключено).
+     */
+    val epgRefreshIntervalHours: StateFlow<Int> = preferences.epgRefreshIntervalHours
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            PlaybackPreferences.DEFAULT_EPG_REFRESH_INTERVAL_HOURS
+        )
 
     private val _selectedPlaylistId = MutableStateFlow<Long?>(null)
 
@@ -303,22 +309,27 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
     /**
      * Автоматическое фоновое обновление EPG активного плейлиста: при запуске приложения
      * и при смене плейлиста, если телегид ни разу не загружался или загружался больше
-     * 6 часов назад. После успешной загрузки репозиторий обновляет epgUpdatedAt,
-     * поэтому повторного запуска по новому значению activePlaylist не происходит.
+     * заданного интервала часов назад (значение 0 отключает автообновление).
+     * После успешной загрузки репозиторий обновляет epgUpdatedAt, поэтому повторного
+     * запуска по новому значению activePlaylist не происходит.
      * Плейлисты без EPG-ссылки пропускаем, чтобы не показывать ошибку загрузки.
      */
     init {
         viewModelScope.launch {
-            activePlaylist.collect { playlist ->
-                val updatedAt = playlist?.epgUpdatedAt
-                val isStale = updatedAt == null ||
-                    System.currentTimeMillis() - updatedAt > EPG_AUTO_REFRESH_THRESHOLD_MS
+            combine(activePlaylist, preferences.epgRefreshIntervalHours) { playlist, intervalHours ->
+                playlist to intervalHours
+            }.collect { (playlist, intervalHours) ->
                 if (playlist != null &&
+                    intervalHours > 0 &&
                     !playlist.epgUrl.isNullOrBlank() &&
-                    isStale &&
                     !_isRefreshingEpg.value
                 ) {
-                    refreshEpg(playlist.id)
+                    val updatedAt = playlist.epgUpdatedAt
+                    val isStale = updatedAt == null ||
+                        System.currentTimeMillis() - updatedAt > intervalHours * 60L * 60L * 1000L
+                    if (isStale) {
+                        refreshEpg(playlist.id)
+                    }
                 }
             }
         }
@@ -513,6 +524,15 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
     fun updateTransparency(value: Float) {
         viewModelScope.launch {
             themeSettingsRepository.saveTransparency(value)
+        }
+    }
+
+    /**
+     * Задаёт интервал автоматического обновления EPG в часах (0 — отключено).
+     */
+    fun updateEpgRefreshIntervalHours(hours: Int) {
+        viewModelScope.launch {
+            preferences.saveEpgRefreshIntervalHours(hours)
         }
     }
 

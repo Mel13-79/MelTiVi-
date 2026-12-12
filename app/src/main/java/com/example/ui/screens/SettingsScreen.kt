@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.local.PlaybackPreferences
 import com.example.data.repository.ThemeMode
 import com.example.data.repository.ThemeSettingsRepository
 import com.example.data.repository.ThemeSettings
@@ -78,6 +79,7 @@ private val SettingsSections = listOf(
     "О программе"
 )
 
+private const val GENERAL_INDEX = 0
 private const val PLAYLISTS_INDEX = 1
 private const val GUIDE_INDEX = 2
 private const val APPEARANCE_INDEX = 3
@@ -92,6 +94,8 @@ fun SettingsScreen(
     themeSettings: ThemeSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onTransparencyChange: (Float) -> Unit,
+    epgRefreshIntervalHours: Int = PlaybackPreferences.DEFAULT_EPG_REFRESH_INTERVAL_HOURS,
+    onEpgRefreshIntervalChange: (Int) -> Unit = {},
     onOpenPlaylists: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -136,7 +140,7 @@ fun SettingsScreen(
 
     // Вход в подраздел: курсор сразу на его первый элемент
     LaunchedEffect(opened, uiMode) {
-        if (uiMode == AppUiMode.TvUi && opened == APPEARANCE_INDEX) {
+        if (uiMode == AppUiMode.TvUi && (opened == APPEARANCE_INDEX || opened == GENERAL_INDEX)) {
             delay(80)
             runCatching { submenuFocusRequester.requestFocus() }
         }
@@ -216,11 +220,63 @@ fun SettingsScreen(
                     onTransparencyChange = onTransparencyChange,
                     firstFocusRequester = submenuFocusRequester
                 )
+            } else if (opened == GENERAL_INDEX) {
+                GeneralSettings(
+                    epgRefreshIntervalHours = epgRefreshIntervalHours,
+                    onEpgRefreshIntervalChange = onEpgRefreshIntervalChange,
+                    firstFocusRequester = submenuFocusRequester
+                )
             } else {
                 Text(
                     text = "Раздел в разработке",
                     style = MaterialTheme.typography.bodyLarge,
                     color = TextSecondary
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Настройки раздела «Общие»: интервал автоматического обновления телепрограммы.
+ */
+@Composable
+private fun GeneralSettings(
+    epgRefreshIntervalHours: Int,
+    onEpgRefreshIntervalChange: (Int) -> Unit,
+    firstFocusRequester: FocusRequester
+) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            text = "Автообновление телепрограммы",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Как часто скачивать свежий телегид в фоне. Ручное обновление кнопкой «Обновить» доступно всегда.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                0 to "Отключено",
+                2 to "2 часа",
+                6 to "6 часов",
+                12 to "12 часов",
+                24 to "24 часа"
+            ).forEachIndexed { index, (hours, label) ->
+                ThemeModeButton(
+                    label = label,
+                    selected = epgRefreshIntervalHours == hours,
+                    onClick = { onEpgRefreshIntervalChange(hours) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier
                 )
             }
         }

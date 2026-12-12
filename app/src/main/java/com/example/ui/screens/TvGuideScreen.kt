@@ -819,11 +819,11 @@ private fun GuideProgramCell(
     )
     val transparency = LocalInterfaceTransparency.current
     val bgColor = when {
-        isFocused -> CardSurfaceElevated
-        isLive -> WarmOrangeSoft.copy(alpha = 0.35f)
-        isPast -> ObsidianSurface
-        else -> CardSurface
-    }.copy(alpha = transparency)
+        isFocused -> CardSurfaceElevated.copy(alpha = transparency)
+        isLive -> WarmOrange.copy(alpha = 0.25f * transparency)
+        isPast -> ObsidianSurface.copy(alpha = transparency)
+        else -> CardSurface.copy(alpha = transparency)
+    }
 
     Surface(
         onClick = onClick,
@@ -844,7 +844,7 @@ private fun GuideProgramCell(
                 Text(
                     text = program.title,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (isLive || isFocused) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (isPast && !isFocused) TextMuted else TextPrimary
                     ),
                     maxLines = 1,

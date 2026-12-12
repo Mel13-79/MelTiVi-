@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -26,9 +27,14 @@ data class LastPlaybackState(
  */
 class PlaybackPreferences(private val context: Context) {
 
+    companion object {
+        const val DEFAULT_EPG_REFRESH_INTERVAL_HOURS = 6
+    }
+
     private object Keys {
         val LAST_PLAYLIST_ID = longPreferencesKey("last_playlist_id")
         val LAST_CHANNEL_ID = longPreferencesKey("last_channel_id")
+        val EPG_REFRESH_INTERVAL_HOURS = intPreferencesKey("epg_refresh_interval_hours")
     }
 
     val lastPlaybackState: Flow<LastPlaybackState> = context.melTiViDataStore.data.map { prefs ->
@@ -63,6 +69,19 @@ class PlaybackPreferences(private val context: Context) {
                 prefs.remove(Keys.LAST_PLAYLIST_ID)
                 prefs.remove(Keys.LAST_CHANNEL_ID)
             }
+        }
+    }
+
+    /**
+     * Интервал автоматического обновления EPG в часах (0 — отключено).
+     */
+    val epgRefreshIntervalHours: Flow<Int> = context.melTiViDataStore.data.map { prefs ->
+        prefs[Keys.EPG_REFRESH_INTERVAL_HOURS] ?: DEFAULT_EPG_REFRESH_INTERVAL_HOURS
+    }
+
+    suspend fun saveEpgRefreshIntervalHours(hours: Int) {
+        context.melTiViDataStore.edit { prefs ->
+            prefs[Keys.EPG_REFRESH_INTERVAL_HOURS] = hours.coerceAtLeast(0)
         }
     }
 }

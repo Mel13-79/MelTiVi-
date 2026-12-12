@@ -172,6 +172,7 @@ fun MelTiViApp(
     val infoMessage by viewModel.infoMessage.collectAsStateWithLifecycle()
     val currentPlayingChannel by viewModel.currentPlayingChannel.collectAsStateWithLifecycle()
     val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
+    val epgRefreshIntervalHours by viewModel.epgRefreshIntervalHours.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(
         LocalAppUiMode provides uiMode,
@@ -328,6 +329,8 @@ fun MelTiViApp(
                                 themeSettings = themeSettings,
                                 onThemeModeChange = viewModel::updateThemeMode,
                                 onTransparencyChange = viewModel::updateTransparency,
+                                epgRefreshIntervalHours = epgRefreshIntervalHours,
+                                onEpgRefreshIntervalChange = viewModel::updateEpgRefreshIntervalHours,
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
                                 onOpenGuide = { selectedTab = MainTab.GUIDE },
                                 lastIndex = settingsIndex,
