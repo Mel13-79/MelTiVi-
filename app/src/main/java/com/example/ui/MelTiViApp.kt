@@ -1,6 +1,8 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -398,7 +400,8 @@ fun MelTiViApp(
                                     selectedTab = tab
                                 },
                                 requesters = menuRequesters,
-                                onMenuFocusChange = { menuHasFocus = it }
+                                onMenuFocusChange = { menuHasFocus = it },
+                                menuHasFocus = menuHasFocus
                             )
 
                             Box(
@@ -524,6 +527,7 @@ private fun TvNavigationRail(
     onTabSelected: (MainTab) -> Unit,
     requesters: Map<MainTab, FocusRequester>,
     onMenuFocusChange: (Boolean) -> Unit,
+    menuHasFocus: Boolean,
     searchMenuFocusRequester: FocusRequester,
     transparency: Float = 1f,
     contentFocusRequester: FocusRequester? = null,
@@ -532,24 +536,31 @@ private fun TvNavigationRail(
     val current = selectedTab.menuTab()
     val firstItemRequester = searchMenuFocusRequester
     val lastItemRequester = requesters[MainTab.SETTINGS]
+    val isCollapsed = !menuHasFocus
+    val menuWidth by animateDpAsState(
+        targetValue = if (menuHasFocus) 200.dp else 72.dp,
+        label = "tv_menu_width"
+    )
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .width(220.dp)
+            .width(menuWidth)
             .onFocusChanged { onMenuFocusChange(it.hasFocus) }
             .background(ObsidianSurface.copy(alpha = transparency))
             .padding(horizontal = 12.dp, vertical = 20.dp)
     ) {
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = TextPrimary)) { append("Mel") }
-                withStyle(SpanStyle(color = WarmOrange)) { append("TiVi") }
-            },
-            fontFamily = DisplayFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 24.dp)
-        )
+        AnimatedVisibility(visible = !isCollapsed) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = TextPrimary)) { append("Mel") }
+                    withStyle(SpanStyle(color = WarmOrange)) { append("TiVi") }
+                },
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 24.dp)
+            )
+        }
         TvMenuItem(
             icon = Icons.Filled.Search,
             label = "Поиск",
@@ -557,7 +568,8 @@ private fun TvNavigationRail(
             tag = "nav_search",
             focusRequester = firstItemRequester,
             wrapUpRequester = lastItemRequester,
-            rightFocusRequester = contentFocusRequester
+            rightFocusRequester = contentFocusRequester,
+            isCollapsed = isCollapsed
         ) { onShowSearchBarChange(true); onTabSelected(MainTab.HOME) }
         listOf(MainTab.HOME, MainTab.MOVIES, MainTab.SERIES).forEach { tab ->
             TvMenuItem(
@@ -566,7 +578,8 @@ private fun TvNavigationRail(
                 selected = current == tab,
                 tag = tab.testTag,
                 focusRequester = requesters[tab],
-                rightFocusRequester = contentFocusRequester
+                rightFocusRequester = contentFocusRequester,
+                isCollapsed = isCollapsed
             ) { onShowSearchBarChange(false); onTabSelected(tab) }
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -577,7 +590,8 @@ private fun TvNavigationRail(
             tag = MainTab.SETTINGS.testTag,
             focusRequester = requesters[MainTab.SETTINGS],
             wrapDownRequester = firstItemRequester,
-            rightFocusRequester = contentFocusRequester
+            rightFocusRequester = contentFocusRequester,
+            isCollapsed = isCollapsed
         ) { onShowSearchBarChange(false); onTabSelected(MainTab.SETTINGS) }
     }
 }
@@ -593,6 +607,7 @@ private fun TvMenuItem(
     wrapUpRequester: FocusRequester? = null,
     wrapDownRequester: FocusRequester? = null,
     rightFocusRequester: FocusRequester? = null,
+    isCollapsed: Boolean = false,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -653,8 +668,9 @@ private fun TvMenuItem(
                 if (rightFocusRequester != null) right = rightFocusRequester
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = if (isCollapsed) 8.dp else 16.dp, vertical = 14.dp)
             .testTag(tag),
+        horizontalArrangement = if (isCollapsed) Arrangement.Center else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -663,13 +679,17 @@ private fun TvMenuItem(
             tint = contentColor,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = contentColor,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
+        if (!isCollapsed) {
+            Spacer(modifier = Modifier.width(14.dp))
+        }
+        AnimatedVisibility(visible = !isCollapsed) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = contentColor,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
     }
 }
