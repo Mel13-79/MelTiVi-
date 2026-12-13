@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.getBottom
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -149,10 +148,11 @@ fun AddPlaylistDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
+    val ime = WindowInsets.ime
 
     // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
     BackHandler {
-        if (WindowInsets.ime.getBottom(density) > 0) {
+        if (ime.getBottom(density) > 0) {
             keyboardController?.hide()
         } else if (!isLoading) {
             onDismiss()
@@ -330,10 +330,11 @@ fun PlaylistSettingsDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
+    val ime = WindowInsets.ime
 
     // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
     BackHandler {
-        if (WindowInsets.ime.getBottom(density) > 0) {
+        if (ime.getBottom(density) > 0) {
             keyboardController?.hide()
         } else {
             onDismiss()
