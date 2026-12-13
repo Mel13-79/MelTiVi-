@@ -110,6 +110,16 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             PlaybackPreferences.DEFAULT_EPG_REFRESH_INTERVAL_HOURS
         )
 
+    /**
+     * Масштаб шрифта ТВ-экрана каналов.
+     */
+    val tvFontScale: StateFlow<Float> = preferences.tvFontScale
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            PlaybackPreferences.DEFAULT_TV_FONT_SCALE
+        )
+
     private val _selectedPlaylistId = MutableStateFlow<Long?>(null)
 
     /**
@@ -533,6 +543,15 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
     fun updateEpgRefreshIntervalHours(hours: Int) {
         viewModelScope.launch {
             preferences.saveEpgRefreshIntervalHours(hours)
+        }
+    }
+
+    /**
+     * Задаёт масштаб шрифта ТВ-экрана каналов и сохраняет в DataStore.
+     */
+    fun updateTvFontScale(scale: Float) {
+        viewModelScope.launch {
+            preferences.saveTvFontScale(scale)
         }
     }
 

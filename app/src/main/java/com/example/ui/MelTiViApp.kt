@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,6 +176,7 @@ fun MelTiViApp(
     val currentPlayingChannel by viewModel.currentPlayingChannel.collectAsStateWithLifecycle()
     val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
     val epgRefreshIntervalHours by viewModel.epgRefreshIntervalHours.collectAsStateWithLifecycle()
+    val tvFontScale by viewModel.tvFontScale.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(
         LocalAppUiMode provides uiMode,
@@ -258,6 +260,7 @@ fun MelTiViApp(
                                 selectedGroupId = selectedGroupId,
                                 searchQuery = searchQuery,
                                 showSearchBarInTv = showSearchInTv,
+                                tvFontScale = tvFontScale,
                                 onCloseSearchBar = {
                                     showSearchInTv = false
                                     runCatching { searchMenuFocusRequester.requestFocus() }
@@ -333,6 +336,8 @@ fun MelTiViApp(
                                 onTransparencyChange = viewModel::updateTransparency,
                                 epgRefreshIntervalHours = epgRefreshIntervalHours,
                                 onEpgRefreshIntervalChange = viewModel::updateEpgRefreshIntervalHours,
+                                tvFontScale = tvFontScale,
+                                onTvFontScaleChange = viewModel::updateTvFontScale,
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
                                 onOpenGuide = { selectedTab = MainTab.GUIDE },
                                 lastIndex = settingsIndex,
@@ -539,6 +544,7 @@ private fun TvNavigationRail(
     val isCollapsed = !menuHasFocus
     val menuWidth by animateDpAsState(
         targetValue = if (menuHasFocus) 200.dp else 72.dp,
+        animationSpec = tween(durationMillis = 300),
         label = "tv_menu_width"
     )
     Column(

@@ -96,6 +96,8 @@ fun SettingsScreen(
     onTransparencyChange: (Float) -> Unit,
     epgRefreshIntervalHours: Int = PlaybackPreferences.DEFAULT_EPG_REFRESH_INTERVAL_HOURS,
     onEpgRefreshIntervalChange: (Int) -> Unit = {},
+    tvFontScale: Float = PlaybackPreferences.DEFAULT_TV_FONT_SCALE,
+    onTvFontScaleChange: (Float) -> Unit = {},
     onOpenPlaylists: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -218,6 +220,8 @@ fun SettingsScreen(
                     settings = themeSettings,
                     onThemeModeChange = onThemeModeChange,
                     onTransparencyChange = onTransparencyChange,
+                    tvFontScale = tvFontScale,
+                    onTvFontScaleChange = onTvFontScaleChange,
                     firstFocusRequester = submenuFocusRequester
                 )
             } else if (opened == GENERAL_INDEX) {
@@ -291,6 +295,8 @@ private fun AppearanceSettings(
     settings: ThemeSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onTransparencyChange: (Float) -> Unit,
+    tvFontScale: Float,
+    onTvFontScaleChange: (Float) -> Unit,
     firstFocusRequester: FocusRequester
 ) {
     // Локальное значение, чтобы ползунок не «дёргался», пока DataStore сохраняет Float
@@ -360,6 +366,31 @@ private fun AppearanceSettings(
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary
         )
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Text(
+            text = "Размер шрифта (ТВ)",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                0.85f to "Мелкий",
+                1.0f to "Средний",
+                1.15f to "Крупный",
+                1.3f to "Очень крупный"
+            ).forEach { (scale, label) ->
+                ThemeModeButton(
+                    label = label,
+                    selected = tvFontScale == scale,
+                    onClick = { onTvFontScaleChange(scale) }
+                )
+            }
+        }
     }
 }
 

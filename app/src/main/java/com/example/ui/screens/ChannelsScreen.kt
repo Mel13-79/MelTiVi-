@@ -137,6 +137,7 @@ fun ChannelsScreen(
     selectedGroupId: Long?,
     searchQuery: String,
     showSearchBarInTv: Boolean,
+    tvFontScale: Float = 1.0f,
     onSelectGroup: (Long?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onChannelClick: (ChannelEntity, List<ChannelEntity>) -> Unit,
@@ -170,6 +171,7 @@ fun ChannelsScreen(
             lastWatchedChannel = lastWatchedChannel,
             searchQuery = searchQuery,
             showSearchBar = showSearchBarInTv,
+            tvFontScale = tvFontScale,
             onCloseSearchBar = onCloseSearchBar,
             onSearchQueryChange = onSearchQueryChange,
             onChannelClick = { ch -> onChannelClick(ch, filteredChannels) },
@@ -215,6 +217,7 @@ private fun TvChannelsContent(
     lastWatchedChannel: ChannelEntity?,
     searchQuery: String,
     showSearchBar: Boolean,
+    tvFontScale: Float = 1.0f,
     onSearchQueryChange: (String) -> Unit,
     onChannelClick: (ChannelEntity) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
@@ -354,7 +357,6 @@ private fun TvChannelsContent(
                     items = displaySections,
                     key = { _, section -> section.groupId }
                 ) { index, section ->
-                    val isSelected = section.groupId == selectedTvGroupId
                     val groupFocusRequester = remember { FocusRequester() }
                     val isFirstCategory = index == 0
                     val isLastCategory = index == displaySections.lastIndex
@@ -400,22 +402,15 @@ private fun TvChannelsContent(
                             .focusProperties { left = FocusRequester.Cancel }
                             .testTag("group_item_${section.groupId}"),
                         shape = RoundedCornerShape(6.dp),
-                        color = when {
-                            isFocused -> WarmOrange.copy(alpha = 0.85f)
-                            isSelected -> WarmOrangeSoft.copy(alpha = 0.28f)
-                            else -> Color.Transparent
-                        },
+                        color = if (isFocused) WarmOrange.copy(alpha = 0.2f) else Color.Transparent,
                         border = if (isFocused) BorderStroke(2.dp, TextPrimary) else null
                     ) {
                         Text(
                             text = section.groupName,
                             style = MaterialTheme.typography.titleSmall.copy(
-                                color = when {
-                                    isFocused -> ObsidianBg
-                                    isSelected -> WarmOrange
-                                    else -> TextSecondary
-                                },
-                                fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
+                                fontSize = MaterialTheme.typography.titleSmall.fontSize * tvFontScale,
+                                color = if (isFocused) WarmOrange else TextSecondary,
+                                fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -634,6 +629,7 @@ private fun TvChannelsContent(
                                 Text(
                                     text = channel.name,
                                     style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = MaterialTheme.typography.bodyMedium.fontSize * tvFontScale,
                                         color = if (hasFocus) ObsidianBg else TextPrimary,
                                         fontWeight = if (hasFocus) FontWeight.Bold else FontWeight.Normal
                                     ),
