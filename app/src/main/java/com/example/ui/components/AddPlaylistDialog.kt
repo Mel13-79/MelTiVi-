@@ -1,10 +1,14 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.getBottom
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,8 +43,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -89,6 +105,33 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
 }
 
 /**
+ * На ТВ экранная клавиатура перехватывает навигацию пультом: «Вниз»/«Вправо» из поля
+ * скрывают клавиатуру и переводят фокус дальше по диалогу (к чипам, полям и кнопкам).
+ */
+private fun dialogFieldKeyHandler(
+    keyboardController: SoftwareKeyboardController?,
+    focusManager: FocusManager
+): (KeyEvent) -> Boolean = { event ->
+    if (event.type != KeyEventType.KeyDown) {
+        false
+    } else {
+        when (event.key) {
+            Key.DirectionDown -> {
+                keyboardController?.hide()
+                focusManager.moveFocus(FocusDirection.Down)
+                true
+            }
+            Key.DirectionRight -> {
+                keyboardController?.hide()
+                focusManager.moveFocus(FocusDirection.Right)
+                true
+            }
+            else -> false
+        }
+    }
+}
+
+/**
  * Диалог добавления нового IPTV-плейлиста по URL в формате M3U (и необязательной ссылки XMLTV).
  * Поддерживает как сенсорный ввод, так и навигацию с пульта ТВ.
  */
@@ -103,6 +146,18 @@ fun AddPlaylistDialog(
     var url by rememberSaveable { mutableStateOf("") }
     var epgUrl by rememberSaveable { mutableStateOf("") }
     val urlFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+
+    // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
+    BackHandler {
+        if (WindowInsets.ime.getBottom(density) > 0) {
+            keyboardController?.hide()
+        } else if (!isLoading) {
+            onDismiss()
+        }
+    }
 
     LaunchedEffect(Unit) {
         runCatching { urlFocusRequester.requestFocus() }
@@ -146,6 +201,7 @@ fun AddPlaylistDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .testTag("playlist_name_input")
                 )
 
@@ -169,6 +225,7 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
                 )
@@ -200,6 +257,7 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .testTag("playlist_epg_url_input")
                 )
 
@@ -269,6 +327,18 @@ fun PlaylistSettingsDialog(
     var url by rememberSaveable(playlist.id) { mutableStateOf(playlist.url.orEmpty()) }
     var epgUrl by rememberSaveable(playlist.id) { mutableStateOf(playlist.epgUrl.orEmpty()) }
     val epgFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+
+    // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
+    BackHandler {
+        if (WindowInsets.ime.getBottom(density) > 0) {
+            keyboardController?.hide()
+        } else {
+            onDismiss()
+        }
+    }
 
     LaunchedEffect(Unit) {
         runCatching { epgFocusRequester.requestFocus() }
@@ -310,6 +380,7 @@ fun PlaylistSettingsDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .testTag("settings_playlist_name_input")
                 )
 
@@ -332,6 +403,7 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .testTag("settings_playlist_url_input")
                 )
 
@@ -361,6 +433,7 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
                 )
