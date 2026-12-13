@@ -71,9 +71,9 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
 
 private const val EPG_QUICK_PICK_COMPRESSED_URL =
-    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/epg.xml.gz"
+    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/data/epg.xml.gz"
 private const val EPG_QUICK_PICK_ALTERNATIVE_URL =
-    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/epg2.xml.gz"
+    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/data/epg2.xml.gz"
 
 /** Строка предустановленных ссылок EPG над полем ввода: чип подставляет URL в поле. */
 @Composable
