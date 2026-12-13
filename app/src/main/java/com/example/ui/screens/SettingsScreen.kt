@@ -7,6 +7,7 @@ import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -301,6 +302,8 @@ private fun AppearanceSettings(
 ) {
     // Локальное значение, чтобы ползунок не «дёргался», пока DataStore сохраняет Float
     var sliderValue by remember(settings.transparency) { mutableStateOf(settings.transparency) }
+    val themeRequesters = remember { List(ThemeMode.entries.size) { FocusRequester() } }
+    val fontScaleRequesters = remember { List(4) { FocusRequester() } }
 
     Column(
         modifier = Modifier
@@ -317,11 +320,16 @@ private fun AppearanceSettings(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ThemeMode.entries.forEachIndexed { index, mode ->
+                val effectiveRequester =
+                    if (index == 0) firstFocusRequester else themeRequesters[index]
                 ThemeModeButton(
                     label = mode.displayName(),
                     selected = settings.themeMode == mode,
-                    onClick = { onThemeModeChange(mode) },
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier
+                    onClick = {
+                        onThemeModeChange(mode)
+                        runCatching { effectiveRequester.requestFocus() }
+                    },
+                    modifier = Modifier.focusRequester(effectiveRequester)
                 )
             }
         }
@@ -383,11 +391,15 @@ private fun AppearanceSettings(
                 1.0f to "Средний",
                 1.15f to "Крупный",
                 1.3f to "Очень крупный"
-            ).forEach { (scale, label) ->
+            ).forEachIndexed { index, (scale, label) ->
                 ThemeModeButton(
                     label = label,
                     selected = tvFontScale == scale,
-                    onClick = { onTvFontScaleChange(scale) }
+                    onClick = {
+                        onTvFontScaleChange(scale)
+                        runCatching { fontScaleRequesters[index].requestFocus() }
+                    },
+                    modifier = Modifier.focusRequester(fontScaleRequesters[index])
                 )
             }
         }
@@ -401,30 +413,34 @@ private fun ThemeModeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (selected) {
-        Button(
-            onClick = onClick,
-            shape = RoundedCornerShape(12.dp),
-            modifier = modifier,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = WarmOrange,
-                contentColor = ObsidianBg
-            )
-        ) {
-            Text(text = label, fontWeight = FontWeight.Bold)
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            shape = RoundedCornerShape(12.dp),
-            modifier = modifier,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = CardSurface,
-                contentColor = TextPrimary
-            )
-        ) {
-            Text(text = label)
-        }
+    var focused by remember { mutableStateOf(false) }
+    // Один тип кнопки всегда: прежняя смена Button <-> OutlinedButton по selected
+    // пересоздавала узел фокуса после клика, и фокус улетал в главное меню.
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (focused) WarmOrange else Color.Transparent,
+            contentColor = when {
+                focused -> ObsidianBg
+                selected -> WarmOrange
+                else -> TextSecondary
+            }
+        ),
+        border = BorderStroke(
+            1.dp,
+            when {
+                focused -> WarmOrange
+                selected -> WarmOrange
+                else -> OutlineSubtle
+            }
+        )
+    ) {
+        Text(
+            text = label,
+            fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }
 
