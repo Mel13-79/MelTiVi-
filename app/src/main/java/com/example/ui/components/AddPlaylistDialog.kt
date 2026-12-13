@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,39 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
+
+private const val EPG_QUICK_PICK_COMPRESSED_URL =
+    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/epg.xml.gz"
+private const val EPG_QUICK_PICK_ALTERNATIVE_URL =
+    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/epg2.xml.gz"
+
+/** Строка предустановленных ссылок EPG над полем ввода: чип подставляет URL в поле. */
+@Composable
+private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.epg_quick_pick_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = TextSecondary
+        )
+        AssistChip(
+            onClick = { onPick(EPG_QUICK_PICK_COMPRESSED_URL) },
+            enabled = enabled,
+            label = { Text(stringResource(R.string.epg_quick_pick_compressed)) },
+            modifier = Modifier.testTag("epg_quick_pick_compressed_chip")
+        )
+        AssistChip(
+            onClick = { onPick(EPG_QUICK_PICK_ALTERNATIVE_URL) },
+            enabled = enabled,
+            label = { Text(stringResource(R.string.epg_quick_pick_alternative)) },
+            modifier = Modifier.testTag("epg_quick_pick_alternative_chip")
+        )
+    }
+}
 
 /**
  * Диалог добавления нового IPTV-плейлиста по URL в формате M3U (и необязательной ссылки XMLTV).
@@ -132,6 +166,8 @@ fun AddPlaylistDialog(
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
                 )
+
+                EpgQuickPickRow(onPick = { epgUrl = it }, enabled = !isLoading)
 
                 OutlinedTextField(
                     value = epgUrl,
@@ -289,6 +325,8 @@ fun PlaylistSettingsDialog(
                         .fillMaxWidth()
                         .testTag("settings_playlist_url_input")
                 )
+
+                EpgQuickPickRow(onPick = { epgUrl = it })
 
                 OutlinedTextField(
                     value = epgUrl,

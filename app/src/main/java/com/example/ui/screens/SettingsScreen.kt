@@ -66,6 +66,7 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
+import com.example.ui.theme.focusBorder
 import kotlin.math.roundToInt
 
 private val SettingsSections = listOf(
@@ -274,6 +275,7 @@ private fun GeneralSettings(
                 0 to "Отключено",
                 2 to "2 часа",
                 6 to "6 часов",
+                8 to "8 часов",
                 12 to "12 часов",
                 24 to "24 часа"
             ).forEachIndexed { index, (hours, label) ->
@@ -421,15 +423,15 @@ private fun ThemeModeButton(
         shape = RoundedCornerShape(12.dp),
         modifier = modifier.onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (focused) WarmOrange else Color.Transparent,
+            containerColor = if (focused) WarmOrange.copy(alpha = 0.2f) else Color.Transparent,
             contentColor = when {
-                focused -> ObsidianBg
+                focused -> WarmOrange
                 selected -> WarmOrange
                 else -> TextSecondary
             }
         ),
         border = BorderStroke(
-            1.dp,
+            if (focused) 2.dp else 1.dp,
             when {
                 focused -> WarmOrange
                 selected -> WarmOrange
@@ -462,14 +464,7 @@ private fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) WarmOrange else Color.Transparent)
-            .then(
-                if (focused) {
-                    Modifier.border(2.dp, TextPrimary, RoundedCornerShape(12.dp))
-                } else {
-                    Modifier
-                }
-            )
+            .focusBorder(focused, RoundedCornerShape(12.dp))
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .then(if (onKeyEvent != null) Modifier.onPreviewKeyEvent(onKeyEvent) else Modifier)
@@ -480,7 +475,7 @@ private fun SettingsItem(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = if (focused) ObsidianBg else TextPrimary,
+            color = if (focused) WarmOrange else TextPrimary,
             fontWeight = FontWeight.Bold
         )
     }

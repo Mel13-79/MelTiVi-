@@ -110,6 +110,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WarmOrange
+import com.example.ui.theme.focusBorder
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.ChannelGroupSection
@@ -400,10 +401,11 @@ private fun TvChannelsContent(
                             }
                             .focusable()
                             .focusProperties { left = FocusRequester.Cancel }
+                            .clip(RoundedCornerShape(6.dp))
+                            .focusBorder(isFocused, RoundedCornerShape(6.dp))
                             .testTag("group_item_${section.groupId}"),
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isFocused) WarmOrange.copy(alpha = 0.2f) else Color.Transparent,
-                        border = if (isFocused) BorderStroke(2.dp, TextPrimary) else null
+                        color = Color.Transparent
                     ) {
                         Text(
                             text = section.groupName,
@@ -602,15 +604,15 @@ private fun TvChannelsContent(
                                 // Вправо — в сетку EPG; влево оставляем свободным,
                                 // чтобы можно было вернуться в категории
                                 .focusProperties { right = epgFocusRequester }
+                                .clip(RoundedCornerShape(6.dp))
+                                .focusBorder(hasFocus, RoundedCornerShape(6.dp))
                                 .testTag("channel_item_${channel.id}"),
                             shape = RoundedCornerShape(6.dp),
-                            color = when {
-                                hasFocus -> WarmOrange.copy(alpha = 0.85f)
-                                isFocused -> WarmOrangeSoft.copy(alpha = 0.22f)
-                                else -> Color.Transparent
-                            },
-                            // Фокус пульта в тёмной теме виден чётко: светлая рамка
-                            border = if (hasFocus) BorderStroke(2.dp, TextPrimary) else null
+                            color = if (!hasFocus && isFocused) {
+                                WarmOrangeSoft.copy(alpha = 0.22f)
+                            } else {
+                                Color.Transparent
+                            }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -630,7 +632,7 @@ private fun TvChannelsContent(
                                     text = channel.name,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = MaterialTheme.typography.bodyMedium.fontSize * tvFontScale,
-                                        color = if (hasFocus) ObsidianBg else TextPrimary,
+                                        color = if (hasFocus) WarmOrange else TextPrimary,
                                         fontWeight = if (hasFocus) FontWeight.Bold else FontWeight.Normal
                                     ),
                                     maxLines = 1,
@@ -641,7 +643,7 @@ private fun TvChannelsContent(
                                     Icon(
                                         imageVector = Icons.Filled.Star,
                                         contentDescription = stringResource(R.string.channels_remove_favorite),
-                                        tint = if (hasFocus) ObsidianBg else FavoriteGold,
+                                        tint = if (hasFocus) WarmOrange else FavoriteGold,
                                         modifier = Modifier
                                             .padding(start = 4.dp)
                                             .size(16.dp)
@@ -971,14 +973,14 @@ private fun EpgTimelineRow(
                 onClick = { onProgramClick(program) },
                 shape = RoundedCornerShape(6.dp),
                 color = when {
-                    focused -> WarmOrange
+                    focused -> WarmOrange.copy(alpha = 0.2f)
                     isNow -> WarmOrangeSoft.copy(alpha = 0.32f)
                     else -> ObsidianSurface.copy(alpha = 0.6f)
                 },
-                border = if (isNow && !focused) {
-                    BorderStroke(1.dp, WarmOrange.copy(alpha = 0.55f))
-                } else {
-                    null
+                border = when {
+                    focused -> BorderStroke(2.dp, WarmOrange)
+                    isNow -> BorderStroke(1.dp, WarmOrange.copy(alpha = 0.55f))
+                    else -> null
                 },
                 modifier = Modifier
                     .offset(x = spanDp * startFraction)
@@ -1000,7 +1002,7 @@ private fun EpgTimelineRow(
                     Text(
                         text = RussianFormatters.formatShortTime(program.startTimeMs),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (focused) ObsidianBg else WarmOrange,
+                        color = WarmOrange,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1008,7 +1010,7 @@ private fun EpgTimelineRow(
                         text = program.title,
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = when {
-                                focused -> ObsidianBg
+                                focused -> WarmOrange
                                 isPast -> TextMuted
                                 else -> TextPrimary
                             },

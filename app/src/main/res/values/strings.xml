@@ -40,6 +40,9 @@
     <string name="dialog_playlist_url_label">Ссылка на M3U-плейлист</string>
     <string name="dialog_playlist_url_hint">https://example.com/playlist.m3u8</string>
     <string name="dialog_epg_url_label">Ссылка на телегид XMLTV (необязательно)</string>
+    <string name="epg_quick_pick_label">Быстрый выбор</string>
+    <string name="epg_quick_pick_compressed">EPG (сжатый)</string>
+    <string name="epg_quick_pick_alternative">EPG (альтернативный)</string>
     <string name="dialog_epg_url_hint">https://example.com/epg.xml.gz</string>
     <string name="dialog_cancel">Отмена</string>
     <string name="dialog_save">Загрузить</string>

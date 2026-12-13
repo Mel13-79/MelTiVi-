@@ -29,7 +29,7 @@ data class LastPlaybackState(
 class PlaybackPreferences(private val context: Context) {
 
     companion object {
-        const val DEFAULT_EPG_REFRESH_INTERVAL_HOURS = 6
+        const val DEFAULT_EPG_REFRESH_INTERVAL_HOURS = 8
         const val DEFAULT_TV_FONT_SCALE = 1.0f
     }
 

@@ -111,6 +111,7 @@ import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
+import com.example.ui.theme.focusBorder
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.viewmodel.MelTiViViewModel
 import kotlinx.serialization.Serializable
@@ -619,7 +620,7 @@ private fun TvMenuItem(
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val contentColor = when {
-        focused -> ObsidianBg
+        focused -> WarmOrange
         selected -> WarmOrange
         else -> TextSecondary
     }
@@ -628,13 +629,8 @@ private fun TvMenuItem(
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    focused -> WarmOrange
-                    selected -> WarmOrangeSoft
-                    else -> Color.Transparent
-                }
-            )
+            .background(if (selected && !focused) WarmOrangeSoft else Color.Transparent)
+            .focusBorder(focused, RoundedCornerShape(12.dp))
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             // «Вправо» уводит фокус на первый элемент контента. Если экран не отдал

@@ -99,6 +99,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WarmOrange
+import com.example.ui.theme.focusBorder
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.EpgLoadProgress
@@ -214,12 +215,22 @@ fun TvGuideScreen(
     LaunchedEffect(activePlaylist.id, epgProgramsByChannel.isNotEmpty()) {
         val targetPx = with(density) { (nowOffsetDp - 48.dp).coerceAtLeast(0.dp).toPx() }.roundToInt()
         horizontalScroll.scrollTo(targetPx)
-        if (uiMode == AppUiMode.TvUi && epgProgramsByChannel.isEmpty()) {
-            repeat(6) {
-                delay(60)
-                if (runCatching { firstChannelFocusRequester.requestFocus() }.isSuccess) {
-                    return@LaunchedEffect
-                }
+    }
+
+    // При входе на вкладку GUIDE фокус сразу на кнопке «Обновить», а не остаётся в меню.
+    // Пока идёт автообновление, кнопка disabled и не может принять фокус — тогда первый канал.
+    LaunchedEffect(activePlaylist.id) {
+        if (uiMode != AppUiMode.TvUi) return@LaunchedEffect
+        repeat(6) {
+            delay(60)
+            if (runCatching { refreshRequester.requestFocus() }.isSuccess) {
+                return@LaunchedEffect
+            }
+        }
+        repeat(6) {
+            delay(60)
+            if (runCatching { firstChannelFocusRequester.requestFocus() }.isSuccess) {
+                return@LaunchedEffect
             }
         }
     }
@@ -291,20 +302,21 @@ fun TvGuideScreen(
                     onClick = onRefreshEpg,
                     enabled = !isRefreshingEpg,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (refreshFocused) WarmOrange else CardSurface,
-                        contentColor = if (refreshFocused) ObsidianBg else TextPrimary
+                        containerColor = if (refreshFocused) Color.Transparent else CardSurface,
+                        contentColor = if (refreshFocused) WarmOrange else TextPrimary
                     ),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier
                         .focusRequester(refreshRequester)
                         .onFocusChanged { refreshFocused = it.isFocused }
+                        .focusBorder(refreshFocused, RoundedCornerShape(12.dp))
                         .minimumInteractiveComponentSize()
                         .testTag("guide_refresh_button")
                 ) {
                     if (isRefreshingEpg) {
                         CircularProgressIndicator(
-                            color = ObsidianBg,
+                            color = if (refreshFocused) WarmOrange else ObsidianBg,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1246,20 +1258,15 @@ private fun GuideFilterChip(
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    focused -> WarmOrange
-                    selected -> WarmOrangeSoft
-                    else -> Color.Transparent
-                }
-            )
+            .background(if (selected && !focused) WarmOrangeSoft else Color.Transparent)
+            .focusBorder(focused, RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            color = if (focused) ObsidianBg else if (selected) WarmOrange else TextPrimary,
+            color = if (focused || selected) WarmOrange else TextPrimary,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
