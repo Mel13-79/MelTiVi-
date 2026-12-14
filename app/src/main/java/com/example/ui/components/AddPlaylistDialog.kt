@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -61,6 +63,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.ui.theme.CardSurface
@@ -109,20 +114,34 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
  */
 private fun dialogFieldKeyHandler(
     keyboardController: SoftwareKeyboardController?,
-    focusManager: FocusManager
+    focusManager: FocusManager,
+    scope: CoroutineScope,
+    downRequester: FocusRequester? = null
 ): (KeyEvent) -> Boolean = { event ->
+    val downTarget = downRequester
     if (event.type != KeyEventType.KeyDown) {
         false
     } else {
         when (event.key) {
             Key.DirectionDown -> {
-                keyboardController?.hide()
-                focusManager.moveFocus(FocusDirection.Down)
+                // Клавиатуре нужно время скрыться, иначе фокус не успевает перестроиться
+                scope.launch {
+                    keyboardController?.hide()
+                    delay(150)
+                    if (downTarget != null) {
+                        runCatching { downTarget.requestFocus() }
+                    } else {
+                        focusManager.moveFocus(FocusDirection.Down)
+                    }
+                }
                 true
             }
             Key.DirectionRight -> {
-                keyboardController?.hide()
-                focusManager.moveFocus(FocusDirection.Right)
+                scope.launch {
+                    keyboardController?.hide()
+                    delay(150)
+                    focusManager.moveFocus(FocusDirection.Right)
+                }
                 true
             }
             else -> false
@@ -145,6 +164,8 @@ fun AddPlaylistDialog(
     var url by rememberSaveable { mutableStateOf("") }
     var epgUrl by rememberSaveable { mutableStateOf("") }
     val urlFocusRequester = remember { FocusRequester() }
+    val saveButtonFocusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
@@ -187,6 +208,7 @@ fun AddPlaylistDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusGroup()
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -201,7 +223,7 @@ fun AddPlaylistDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
                         .testTag("playlist_name_input")
                 )
 
@@ -225,7 +247,7 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
                 )
@@ -257,7 +279,9 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(keyboardController, focusManager, scope, saveButtonFocusRequester)
+                        )
                         .testTag("playlist_epg_url_input")
                 )
 
@@ -297,7 +321,9 @@ fun AddPlaylistDialog(
                     containerColor = WarmOrange,
                     contentColor = ObsidianBg
                 ),
-                modifier = Modifier.testTag("confirm_add_playlist_button")
+                modifier = Modifier
+                    .focusRequester(saveButtonFocusRequester)
+                    .testTag("confirm_add_playlist_button")
             ) {
                 Text(stringResource(R.string.dialog_save))
             }
@@ -327,6 +353,8 @@ fun PlaylistSettingsDialog(
     var url by rememberSaveable(playlist.id) { mutableStateOf(playlist.url.orEmpty()) }
     var epgUrl by rememberSaveable(playlist.id) { mutableStateOf(playlist.epgUrl.orEmpty()) }
     val epgFocusRequester = remember { FocusRequester() }
+    val saveButtonFocusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
@@ -369,6 +397,7 @@ fun PlaylistSettingsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusGroup()
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -381,7 +410,7 @@ fun PlaylistSettingsDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
                         .testTag("settings_playlist_name_input")
                 )
 
@@ -404,7 +433,7 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
                         .testTag("settings_playlist_url_input")
                 )
 
@@ -434,7 +463,9 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager))
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(keyboardController, focusManager, scope, saveButtonFocusRequester)
+                        )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
                 )
@@ -449,7 +480,9 @@ fun PlaylistSettingsDialog(
                             containerColor = WarmOrange,
                             contentColor = ObsidianBg
                         ),
-                        modifier = Modifier.testTag("save_and_refresh_epg_button")
+                        modifier = Modifier
+                            .focusRequester(saveButtonFocusRequester)
+                            .testTag("save_and_refresh_epg_button")
                     ) {
                         Text(stringResource(R.string.dialog_save_and_load_epg))
                     }
@@ -460,7 +493,9 @@ fun PlaylistSettingsDialog(
                             containerColor = WarmOrange,
                             contentColor = ObsidianBg
                         ),
-                        modifier = Modifier.testTag("save_settings_button")
+                        modifier = Modifier
+                            .focusRequester(saveButtonFocusRequester)
+                            .testTag("save_settings_button")
                     ) {
                         Text(stringResource(R.string.dialog_save_settings))
                     }
