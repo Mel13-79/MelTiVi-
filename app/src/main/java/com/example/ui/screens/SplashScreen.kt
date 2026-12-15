@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
-import ktlx.coroutines.delay
+import kotlinx.coroutines.delay
 
 /***
  * Splash-экран MelTiVi: картинка splash_image целиком (Fit) на чёрном фоне,
