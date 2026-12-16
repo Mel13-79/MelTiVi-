@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import java.util.Locale
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -119,6 +120,32 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             SharingStarted.Eagerly,
             PlaybackPreferences.DEFAULT_TV_FONT_SCALE
         )
+
+    /**
+     * Диагностика раздутия базы EPG (выводится в «О программе»).
+     */
+    private val _epgDiagnostics = MutableStateFlow("")
+    val epgDiagnostics: StateFlow<String> = _epgDiagnostics.asStateFlow()
+
+    fun loadEpgDiagnostics() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val count = repository.getEpgProgramCount()
+            val avgDesc = repository.getEpgAvgDescLength()
+            val duplicateGroups = repository.getEpgDuplicateGroups()
+            val dbSizeMb = getApplication<Application>().getDatabasePath("meltivi.db").length() / (1024.0 * 1024.0)
+            _epgDiagnostics.value = buildString {
+                append("Строк: ")
+                append(count)
+                append(", средняя длина описания: ")
+                append(String.format(Locale.US, "%.1f", avgDesc))
+                append(" символов, дубликатов: ")
+                append(duplicateGroups)
+                append(", размер БД: ")
+                append(String.format(Locale.US, "%.1f", dbSizeMb))
+                append(" МБ")
+            }
+        }
+    }
 
     private val _selectedPlaylistId = MutableStateFlow<Long?>(null)
 

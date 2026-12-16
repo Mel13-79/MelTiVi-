@@ -91,6 +91,15 @@ interface MelTiViDao {
     @Query("DELETE FROM epg_programs WHERE playlist_id = :playlistId")
     suspend fun deleteEpgByPlaylist(playlistId: Long)
 
+    @Query("SELECT COUNT(*) FROM epg_programs")
+    suspend fun getEpgProgramCount(): Long
+
+    @Query("SELECT COALESCE(AVG(LENGTH(description)), 0) FROM epg_programs")
+    suspend fun getEpgAvgDescLength(): Double
+
+    @Query("SELECT COUNT(*) FROM (SELECT channel_id, start_time_ms, COUNT(*) c FROM epg_programs GROUP BY channel_id, start_time_ms HAVING c > 1)")
+    suspend fun getEpgDuplicateGroups(): Long
+
     @Query("DELETE FROM epg_programs WHERE playlist_id = :playlistId AND end_time_ms < :currentTimeMs")
     suspend fun deleteOldEpgByPlaylist(playlistId: Long, currentTimeMs: Long)
 

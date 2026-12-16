@@ -178,6 +178,7 @@ fun MelTiViApp(
     val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
     val epgRefreshIntervalHours by viewModel.epgRefreshIntervalHours.collectAsStateWithLifecycle()
     val tvFontScale by viewModel.tvFontScale.collectAsStateWithLifecycle()
+    val epgDiagnostics by viewModel.epgDiagnostics.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(
         LocalAppUiMode provides uiMode,
@@ -350,6 +351,8 @@ fun MelTiViApp(
                         }
                         MainTab.ABOUT -> {
                             AboutScreen(
+                                epgDiagnostics = epgDiagnostics,
+                                onLoadDiagnostics = { viewModel.loadEpgDiagnostics() },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

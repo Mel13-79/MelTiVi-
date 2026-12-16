@@ -157,6 +157,18 @@ class IptvRepository(
         }
     }
 
+    suspend fun getEpgProgramCount(): Long = withContext(Dispatchers.IO) {
+        dao.getEpgProgramCount()
+    }
+
+    suspend fun getEpgAvgDescLength(): Double = withContext(Dispatchers.IO) {
+        dao.getEpgAvgDescLength()
+    }
+
+    suspend fun getEpgDuplicateGroups(): Long = withContext(Dispatchers.IO) {
+        dao.getEpgDuplicateGroups()
+    }
+
     /**
      * Скачивает XMLTV (.xml или .xml.gz) по URL из настроек плейлиста,
      * сопоставляет передачи по tvg-id или точному названию канала и кэширует в Room.

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,10 +26,15 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.theme.WarmOrange
 
 @Composable
-fun AboutScreen(modifier: Modifier = Modifier) {
+fun AboutScreen(
+    epgDiagnostics: String = "",
+    onLoadDiagnostics: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -76,6 +83,39 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary
         )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text(
+            text = "Диагностика базы EPG",
+            style = MaterialTheme.typography.titleMedium,
+            color = WarmOrange,
+            fontWeight = FontWeight.Bold
+        )
+        if (epgDiagnostics.isNotBlank()) {
+            Text(
+                text = epgDiagnostics,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextPrimary,
+                textAlign = TextAlign.Center
+            )
+        } else {
+            Text(
+                text = "Данные ещё не собраны",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onLoadDiagnostics,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = WarmOrangeSoft,
+                contentColor = TextPrimary
+            )
+        ) {
+            Text("Проверить EPG")
+        }
     }
 }
 
