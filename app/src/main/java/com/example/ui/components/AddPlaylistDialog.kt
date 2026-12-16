@@ -1,13 +1,10 @@
 package com.example.ui.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,18 +50,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.ui.theme.CardSurface
@@ -109,39 +100,30 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
 }
 
 /**
- * На ТВ экранная клавиатура перехватывает навигацию пультом: «Вниз»/«Вправо» из поля
- * скрывают клавиатуру и переводят фокус дальше по диалогу (к чипам, полям и кнопкам).
+ * На ТВ навигация пультом из текстового поля переводит фокус дальше по диалогу
+ * (к чипам, следующим полям и кнопкам сохранения) сразу, без ожидания клавиатуры.
  */
 private fun dialogFieldKeyHandler(
-    keyboardController: SoftwareKeyboardController?,
     focusManager: FocusManager,
-    scope: CoroutineScope,
     downRequester: FocusRequester? = null
 ): (KeyEvent) -> Boolean = { event ->
-    val downTarget = downRequester
     if (event.type != KeyEventType.KeyDown) {
         false
     } else {
         when (event.key) {
             Key.DirectionDown -> {
-                // Клавиатуре нужно время скрыться, иначе фокус не успевает перестроиться
-                scope.launch {
-                    keyboardController?.hide()
-                    delay(150)
-                    if (downTarget != null) {
-                        runCatching { downTarget.requestFocus() }
-                    } else {
-                        focusManager.moveFocus(FocusDirection.Down)
-                    }
+                // Клавиатура при фокусе не открывается (showKeyboardOnFocus=false),
+                // поэтому фокус переводим сразу без задержки
+                val downTarget = downRequester
+                if (downTarget != null) {
+                    runCatching { downTarget.requestFocus() }
+                } else {
+                    focusManager.moveFocus(FocusDirection.Down)
                 }
                 true
             }
             Key.DirectionRight -> {
-                scope.launch {
-                    keyboardController?.hide()
-                    delay(150)
-                    focusManager.moveFocus(FocusDirection.Right)
-                }
+                focusManager.moveFocus(FocusDirection.Right)
                 true
             }
             else -> false
@@ -165,20 +147,7 @@ fun AddPlaylistDialog(
     var epgUrl by rememberSaveable { mutableStateOf("") }
     val urlFocusRequester = remember { FocusRequester() }
     val saveButtonFocusRequester = remember { FocusRequester() }
-    val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime
-
-    // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
-    BackHandler {
-        if (ime.getBottom(density) > 0) {
-            keyboardController?.hide()
-        } else if (!isLoading) {
-            onDismiss()
-        }
-    }
 
     LaunchedEffect(Unit) {
         runCatching { urlFocusRequester.requestFocus() }
@@ -220,10 +189,16 @@ fun AddPlaylistDialog(
                     singleLine = true,
                     label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
                     placeholder = { Text(stringResource(R.string.dialog_playlist_name_hint)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        showKeyboardOnFocus = false
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
                         .testTag("playlist_name_input")
                 )
 
@@ -243,11 +218,15 @@ fun AddPlaylistDialog(
                     placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
+                        imeAction = ImeAction.Next,
+                        showKeyboardOnFocus = false
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
                 )
@@ -270,7 +249,8 @@ fun AddPlaylistDialog(
                     placeholder = { Text(stringResource(R.string.dialog_epg_url_hint)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Done,
+                        showKeyboardOnFocus = false
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = {
@@ -280,7 +260,7 @@ fun AddPlaylistDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(keyboardController, focusManager, scope, saveButtonFocusRequester)
+                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester)
                         )
                         .testTag("playlist_epg_url_input")
                 )
@@ -354,20 +334,7 @@ fun PlaylistSettingsDialog(
     var epgUrl by rememberSaveable(playlist.id) { mutableStateOf(playlist.epgUrl.orEmpty()) }
     val epgFocusRequester = remember { FocusRequester() }
     val saveButtonFocusRequester = remember { FocusRequester() }
-    val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime
-
-    // Back при открытой клавиатуре только скрывает её, повторное нажатие закрывает диалог
-    BackHandler {
-        if (ime.getBottom(density) > 0) {
-            keyboardController?.hide()
-        } else {
-            onDismiss()
-        }
-    }
 
     LaunchedEffect(Unit) {
         runCatching { epgFocusRequester.requestFocus() }
@@ -407,10 +374,16 @@ fun PlaylistSettingsDialog(
                     onValueChange = { name = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        showKeyboardOnFocus = false
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
                         .testTag("settings_playlist_name_input")
                 )
 
@@ -429,11 +402,15 @@ fun PlaylistSettingsDialog(
                     placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
+                        imeAction = ImeAction.Next,
+                        showKeyboardOnFocus = false
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(keyboardController, focusManager, scope))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
                         .testTag("settings_playlist_url_input")
                 )
 
@@ -454,7 +431,8 @@ fun PlaylistSettingsDialog(
                     placeholder = { Text(stringResource(R.string.dialog_epg_url_hint)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Done,
+                        showKeyboardOnFocus = false
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = {
@@ -464,7 +442,7 @@ fun PlaylistSettingsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(keyboardController, focusManager, scope, saveButtonFocusRequester)
+                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester)
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
