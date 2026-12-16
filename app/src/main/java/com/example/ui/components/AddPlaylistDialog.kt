@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InterceptPlatformTextInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Link
@@ -51,12 +52,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.awaitCancellation
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.ui.theme.CardSurface
@@ -102,15 +106,21 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
 /**
  * На ТВ навигация пультом из текстового поля переводит фокус дальше по диалогу
  * (к чипам, следующим полям и кнопкам сохранения) сразу, без ожидания клавиатуры.
+ * Enter/OK переключает показ клавиатуры (интерцептор даёт клавиатуру только явно).
  */
 private fun dialogFieldKeyHandler(
     focusManager: FocusManager,
-    downRequester: FocusRequester? = null
+    downRequester: FocusRequester? = null,
+    onEnterPressed: (() -> Unit)? = null
 ): (KeyEvent) -> Boolean = { event ->
     if (event.type != KeyEventType.KeyDown) {
         false
     } else {
         when (event.key) {
+            Key.Enter -> {
+                onEnterPressed?.invoke()
+                true
+            }
             Key.DirectionDown -> {
                 // Клавиатура при фокусе не открывается (showKeyboardOnFocus=false),
                 // поэтому фокус переводим сразу без задержки
@@ -146,8 +156,21 @@ fun AddPlaylistDialog(
     var url by rememberSaveable { mutableStateOf("") }
     var epgUrl by rememberSaveable { mutableStateOf("") }
     val urlFocusRequester = remember { FocusRequester() }
+    val nameFocusRequester = remember { FocusRequester() }
+    val epgFocusRequester = remember { FocusRequester() }
+    val keyboardScope = rememberCoroutineScope()
     val saveButtonFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var keyboardEnabled by remember { mutableStateOf(false) }
+    val toggleKeyboard: (FocusRequester) -> Unit = { requester ->
+        keyboardEnabled = !keyboardEnabled
+        // Снимаем фокус и возвращаем его на то же поле: так ввод запускается заново
+        keyboardScope.launch {
+            focusManager.clearFocus()
+            delay(50)
+            runCatching { requester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(Unit) {
         runCatching { urlFocusRequester.requestFocus() }
@@ -174,62 +197,72 @@ fun AddPlaylistDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusGroup()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            InterceptPlatformTextInput(
+                interceptor = { request, nextHandler ->
+                    if (keyboardEnabled) {
+                        nextHandler.startInputMethod(request)
+                    } else {
+                        awaitCancellation()
+                    }
+                }
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    enabled = !isLoading,
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
-                    placeholder = { Text(stringResource(R.string.dialog_playlist_name_hint)) },
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Next,
-                        showKeyboardOnFocus = false
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
-                    ),
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
-                        .testTag("playlist_name_input")
-                )
+                        .focusGroup()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        enabled = !isLoading,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_playlist_name_hint)) },
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next,
+                            showKeyboardOnFocus = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager, onEnterPressed = { toggleKeyboard(nameFocusRequester) }))
+                            .focusRequester(nameFocusRequester)
+                            .testTag("playlist_name_input")
+                    )
 
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    enabled = !isLoading,
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Link,
-                            contentDescription = null,
-                            tint = WarmOrange
-                        )
-                    },
-                    label = { Text(stringResource(R.string.dialog_playlist_url_label)) },
-                    placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                        showKeyboardOnFocus = false
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
-                        .focusRequester(urlFocusRequester)
-                        .testTag("playlist_url_input")
-                )
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        enabled = !isLoading,
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Link,
+                                contentDescription = null,
+                                tint = WarmOrange
+                            )
+                        },
+                        label = { Text(stringResource(R.string.dialog_playlist_url_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next,
+                            showKeyboardOnFocus = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager, onEnterPressed = { toggleKeyboard(urlFocusRequester) }))
+                            .focusRequester(urlFocusRequester)
+                            .testTag("playlist_url_input")
+                    )
 
                 EpgQuickPickRow(onPick = { epgUrl = it }, enabled = !isLoading)
 
@@ -260,8 +293,9 @@ fun AddPlaylistDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester)
+                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester, onEnterPressed = { toggleKeyboard(epgFocusRequester) })
                         )
+                        .focusRequester(epgFocusRequester)
                         .testTag("playlist_epg_url_input")
                 )
 
@@ -290,6 +324,7 @@ fun AddPlaylistDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = ErrorRed
                     )
+                }
                 }
             }
         },
@@ -333,8 +368,21 @@ fun PlaylistSettingsDialog(
     var url by rememberSaveable(playlist.id) { mutableStateOf(playlist.url.orEmpty()) }
     var epgUrl by rememberSaveable(playlist.id) { mutableStateOf(playlist.epgUrl.orEmpty()) }
     val epgFocusRequester = remember { FocusRequester() }
+    val nameFocusRequester = remember { FocusRequester() }
+    val urlFocusRequester = remember { FocusRequester() }
+    val keyboardScope = rememberCoroutineScope()
     val saveButtonFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var keyboardEnabled by remember { mutableStateOf(false) }
+    val toggleKeyboard: (FocusRequester) -> Unit = { requester ->
+        keyboardEnabled = !keyboardEnabled
+        // Снимаем фокус и возвращаем его на то же поле: так ввод запускается заново
+        keyboardScope.launch {
+            focusManager.clearFocus()
+            delay(50)
+            runCatching { requester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(Unit) {
         runCatching { epgFocusRequester.requestFocus() }
@@ -361,58 +409,69 @@ fun PlaylistSettingsDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusGroup()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            InterceptPlatformTextInput(
+                interceptor = { request, nextHandler ->
+                    if (keyboardEnabled) {
+                        nextHandler.startInputMethod(request)
+                    } else {
+                        awaitCancellation()
+                    }
+                }
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Next,
-                        showKeyboardOnFocus = false
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
-                    ),
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
-                        .testTag("settings_playlist_name_input")
-                )
+                        .focusGroup()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next,
+                            showKeyboardOnFocus = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager, onEnterPressed = { toggleKeyboard(nameFocusRequester) }))
+                            .focusRequester(nameFocusRequester)
+                            .testTag("settings_playlist_name_input")
+                    )
 
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Link,
-                            contentDescription = null,
-                            tint = WarmOrange
-                        )
-                    },
-                    label = { Text(stringResource(R.string.dialog_playlist_url_label)) },
-                    placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                        showKeyboardOnFocus = false
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Next) }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager))
-                        .testTag("settings_playlist_url_input")
-                )
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Link,
+                                contentDescription = null,
+                                tint = WarmOrange
+                            )
+                        },
+                        label = { Text(stringResource(R.string.dialog_playlist_url_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_playlist_url_hint)) },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next,
+                            showKeyboardOnFocus = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent(dialogFieldKeyHandler(focusManager, onEnterPressed = { toggleKeyboard(urlFocusRequester) }))
+                            .focusRequester(urlFocusRequester)
+                            .testTag("settings_playlist_url_input")
+                    )
 
                 EpgQuickPickRow(onPick = { epgUrl = it })
 
@@ -442,11 +501,12 @@ fun PlaylistSettingsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester)
+                            dialogFieldKeyHandler(focusManager, saveButtonFocusRequester, onEnterPressed = { toggleKeyboard(epgFocusRequester) })
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
                 )
+                }
             }
         },
         confirmButton = {
