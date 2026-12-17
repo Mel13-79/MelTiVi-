@@ -104,6 +104,27 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
  * На ТВ навигация пультом из текстового поля переводит фокус дальше по диалогу
  * (к чипам, следующим полям и кнопкам сохранения) сразу, без ожидания клавиатуры.
  */
+private fun dialogGlobalKeyHandler(focusManager: FocusManager): (KeyEvent) -> Boolean = { event ->
+    if (event.type != KeyEventType.KeyDown) {
+        false
+    } else {
+        when (event.key) {
+            Key.DirectionDown, Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight -> {
+                val direction = when (event.key) {
+                    Key.DirectionDown -> FocusDirection.Down
+                    Key.DirectionUp -> FocusDirection.Up
+                    Key.DirectionLeft -> FocusDirection.Left
+                    Key.DirectionRight -> FocusDirection.Right
+                    else -> FocusDirection.Down
+                }
+                focusManager.moveFocus(direction)
+                true
+            }
+            else -> false
+        }
+    }
+}
+
 private fun dialogFieldKeyHandler(
     focusManager: FocusManager,
     downRequester: FocusRequester? = null
@@ -188,6 +209,7 @@ fun AddPlaylistDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusGroup()
+                    .onPreviewKeyEvent(dialogGlobalKeyHandler(focusManager))
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -376,6 +398,7 @@ fun PlaylistSettingsDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusGroup()
+                    .onPreviewKeyEvent(dialogGlobalKeyHandler(focusManager))
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
