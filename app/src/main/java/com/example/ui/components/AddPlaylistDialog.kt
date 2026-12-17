@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.ui.theme.CardSurface
@@ -126,6 +127,14 @@ private fun dialogFieldKeyHandler(
                 focusManager.moveFocus(FocusDirection.Right)
                 true
             }
+            Key.DirectionUp -> {
+                focusManager.moveFocus(FocusDirection.Up)
+                true
+            }
+            Key.DirectionLeft -> {
+                focusManager.moveFocus(FocusDirection.Left)
+                true
+            }
             else -> false
         }
     }
@@ -154,6 +163,7 @@ fun AddPlaylistDialog(
     }
 
     AlertDialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = { if (!isLoading) onDismiss() },
         containerColor = CardSurface,
         titleContentColor = TextPrimary,
@@ -341,6 +351,7 @@ fun PlaylistSettingsDialog(
     }
 
     AlertDialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         containerColor = CardSurface,
         titleContentColor = TextPrimary,
@@ -501,6 +512,7 @@ fun DeletePlaylistDialog(
     onConfirm: () -> Unit
 ) {
     AlertDialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         containerColor = CardSurface,
         titleContentColor = TextPrimary,
