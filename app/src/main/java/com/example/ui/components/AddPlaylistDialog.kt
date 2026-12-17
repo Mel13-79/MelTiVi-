@@ -1,5 +1,10 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.example.ui.components
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,9 +115,9 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
  * На ТВ навигация пультом из текстового поля переводит фокус дальше по диалогу
  * (к чипам, следующим полям и кнопкам сохранения) сразу, без ожидания клавиатуры.
  */
-private fun dialogGlobalKeyHandler(focusManager: FocusManager, keyboardEnabled: Boolean): (KeyEvent) -> Boolean = { event ->
+private fun dialogGlobalKeyHandler(focusManager: FocusManager, keyboardEnabled: Boolean): (KeyEvent) -> Boolean = fn@{ event ->
     if (keyboardEnabled) {
-        return@dialogGlobalKeyHandler false
+        return@fn false
     }
     if (event.type != KeyEventType.KeyDown) {
         false
