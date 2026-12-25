@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.example.ui.AppUiMode
+import com.example.ui.LocalAppUiMode
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,35 +116,43 @@ private fun EpgQuickPickRow(onPick: (String) -> Unit, enabled: Boolean = true) {
  */
 private fun dialogRootKeyHandler(
     focusManager: FocusManager,
-    closeKeyboard: () -> Unit
+    imeVisible: Boolean
 ): (KeyEvent) -> Boolean = { event ->
-    val direction = when (event.key) {
-        Key.DirectionDown -> FocusDirection.Down
-        Key.DirectionUp -> FocusDirection.Up
-        Key.DirectionLeft -> FocusDirection.Left
-        Key.DirectionRight -> FocusDirection.Right
-        else -> null
-    }
-    if (direction == null) {
+    if (imeVisible || event.key == Key.Back) {
         false
     } else {
-        if (event.type == KeyEventType.KeyDown) {
-            closeKeyboard()
-            focusManager.moveFocus(direction)
+        val direction = when (event.key) {
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            else -> null
         }
-        true
+        if (direction == null) {
+            false
+        } else {
+            if (event.type == KeyEventType.KeyDown) {
+                focusManager.moveFocus(direction)
+            }
+            true
+        }
     }
 }
 
-private fun dialogFieldKeyHandler(onOpenKeyboard: () -> Unit): (KeyEvent) -> Boolean = { event ->
-    if (
-        event.type == KeyEventType.KeyDown &&
-        (event.key == Key.Enter || event.key == Key.DirectionCenter || event.key == Key.NumPadEnter)
-    ) {
-        onOpenKeyboard()
-        true
-    } else {
+private fun dialogFieldKeyHandler(
+    readOnlyMode: Boolean,
+    onOpenKeyboard: () -> Unit
+): (KeyEvent) -> Boolean = { event ->
+    if (!readOnlyMode || event.type != KeyEventType.KeyDown) {
         false
+    } else {
+        when (event.key) {
+            Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> {
+                onOpenKeyboard()
+                true
+            }
+            else -> false
+        }
     }
 }
 
@@ -164,21 +176,21 @@ fun AddPlaylistDialog(
     val saveButtonFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    var keyboardEnabled by remember { mutableStateOf(false) }
+    val keyboardScope = rememberCoroutineScope()
+    val isTv = LocalAppUiMode.current == AppUiMode.TvUi
     val imeVisible = WindowInsets.isImeVisible
-    val openKeyboard: () -> Unit = {
-        keyboardEnabled = true
-        keyboardController?.show()
-    }
-    val closeKeyboard: () -> Unit = {
-        keyboardEnabled = false
-        keyboardController?.hide()
+    var editField by remember { mutableStateOf(-1) }
+    val openKeyboard: (Int, FocusRequester) -> Unit = { index, requester ->
+        editField = index
+        keyboardScope.launch {
+            delay(80)
+            runCatching { requester.requestFocus() }
+            keyboardController?.show()
+        }
     }
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
-            keyboardEnabled = false
-        } else if (!keyboardEnabled) {
-            keyboardController?.hide()
+            editField = -1
         }
     }
 
@@ -186,7 +198,7 @@ fun AddPlaylistDialog(
         modifier = Modifier.onPreviewKeyEvent(
             dialogRootKeyHandler(
                 focusManager = focusManager,
-                closeKeyboard = closeKeyboard
+                imeVisible = imeVisible
             )
         ),
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -219,17 +231,15 @@ fun AddPlaylistDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LaunchedEffect(Unit) {
-                    for (attempt in 0 until 6) {
-                        delay(60)
-                        runCatching { urlFocusRequester.requestFocus() }
-                    }
-                    keyboardController?.hide()
+                    delay(100)
+                    runCatching { urlFocusRequester.requestFocus() }
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     enabled = !isLoading,
                     singleLine = true,
+                    readOnly = isTv && editField != 0,
                     label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
                     placeholder = { Text(stringResource(R.string.dialog_playlist_name_hint)) },
                     keyboardOptions = KeyboardOptions(
@@ -241,7 +251,10 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(openKeyboard))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                        )
                         .focusRequester(nameFocusRequester)
                         .testTag("playlist_name_input")
                 )
@@ -251,6 +264,7 @@ fun AddPlaylistDialog(
                     onValueChange = { url = it },
                     enabled = !isLoading,
                     singleLine = true,
+                    readOnly = isTv && editField != 1,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.Link,
@@ -270,7 +284,10 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(openKeyboard))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                        )
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
                 )
@@ -282,6 +299,7 @@ fun AddPlaylistDialog(
                     onValueChange = { epgUrl = it },
                     enabled = !isLoading,
                     singleLine = true,
+                    readOnly = isTv && editField != 2,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.CalendarMonth,
@@ -304,7 +322,9 @@ fun AddPlaylistDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(openKeyboard)
+                            dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("playlist_epg_url_input")
@@ -383,21 +403,21 @@ fun PlaylistSettingsDialog(
     val saveButtonFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    var keyboardEnabled by remember { mutableStateOf(false) }
+    val keyboardScope = rememberCoroutineScope()
+    val isTv = LocalAppUiMode.current == AppUiMode.TvUi
     val imeVisible = WindowInsets.isImeVisible
-    val openKeyboard: () -> Unit = {
-        keyboardEnabled = true
-        keyboardController?.show()
-    }
-    val closeKeyboard: () -> Unit = {
-        keyboardEnabled = false
-        keyboardController?.hide()
+    var editField by remember { mutableStateOf(-1) }
+    val openKeyboard: (Int, FocusRequester) -> Unit = { index, requester ->
+        editField = index
+        keyboardScope.launch {
+            delay(80)
+            runCatching { requester.requestFocus() }
+            keyboardController?.show()
+        }
     }
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
-            keyboardEnabled = false
-        } else if (!keyboardEnabled) {
-            keyboardController?.hide()
+            editField = -1
         }
     }
 
@@ -405,7 +425,7 @@ fun PlaylistSettingsDialog(
         modifier = Modifier.onPreviewKeyEvent(
             dialogRootKeyHandler(
                 focusManager = focusManager,
-                closeKeyboard = closeKeyboard
+                imeVisible = imeVisible
             )
         ),
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -438,16 +458,14 @@ fun PlaylistSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 LaunchedEffect(Unit) {
-                    for (attempt in 0 until 6) {
-                        delay(60)
-                        runCatching { epgFocusRequester.requestFocus() }
-                    }
-                    keyboardController?.hide()
+                    delay(100)
+                    runCatching { epgFocusRequester.requestFocus() }
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
+                    readOnly = isTv && editField != 0,
                     label = { Text(stringResource(R.string.dialog_playlist_name_label)) },
                     keyboardOptions = KeyboardOptions(
                         imeAction = ImeAction.Next,
@@ -458,7 +476,10 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(openKeyboard))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                        )
                         .focusRequester(nameFocusRequester)
                         .testTag("settings_playlist_name_input")
                 )
@@ -467,6 +488,7 @@ fun PlaylistSettingsDialog(
                     value = url,
                     onValueChange = { url = it },
                     singleLine = true,
+                    readOnly = isTv && editField != 1,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.Link,
@@ -486,7 +508,10 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(openKeyboard))
+                        .onPreviewKeyEvent(dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                        )
                         .focusRequester(urlFocusRequester)
                         .testTag("settings_playlist_url_input")
                 )
@@ -497,6 +522,7 @@ fun PlaylistSettingsDialog(
                     value = epgUrl,
                     onValueChange = { epgUrl = it },
                     singleLine = true,
+                    readOnly = isTv && editField != 2,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.CalendarMonth,
@@ -519,7 +545,9 @@ fun PlaylistSettingsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
-                            dialogFieldKeyHandler(openKeyboard)
+                            dialogFieldKeyHandler(
+                            readOnlyMode = isTv,
+                            onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
