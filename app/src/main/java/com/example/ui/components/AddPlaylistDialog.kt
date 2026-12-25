@@ -251,9 +251,11 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                            )
                         )
                         .focusRequester(nameFocusRequester)
                         .testTag("playlist_name_input")
@@ -284,9 +286,11 @@ fun AddPlaylistDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                            )
                         )
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
@@ -323,8 +327,9 @@ fun AddPlaylistDialog(
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
                             dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
+                            )
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("playlist_epg_url_input")
@@ -476,9 +481,11 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(0, nameFocusRequester) }
+                            )
                         )
                         .focusRequester(nameFocusRequester)
                         .testTag("settings_playlist_name_input")
@@ -508,9 +515,11 @@ fun PlaylistSettingsDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent(dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                        .onPreviewKeyEvent(
+                            dialogFieldKeyHandler(
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(1, urlFocusRequester) }
+                            )
                         )
                         .focusRequester(urlFocusRequester)
                         .testTag("settings_playlist_url_input")
@@ -546,8 +555,9 @@ fun PlaylistSettingsDialog(
                         .fillMaxWidth()
                         .onPreviewKeyEvent(
                             dialogFieldKeyHandler(
-                            readOnlyMode = isTv,
-                            onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
+                                readOnlyMode = isTv,
+                                onOpenKeyboard = { openKeyboard(2, epgFocusRequester) }
+                            )
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
