@@ -246,11 +246,9 @@ fun AddPlaylistDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LaunchedEffect(Unit) {
-                    for (attempt in 0 until 10) {
-                        delay(50)
-                        if (runCatching { urlFocusRequester.requestFocus() }.getOrDefault(false)) {
-                            break
-                        }
+                    for (attempt in 0 until 6) {
+                        delay(60)
+                        runCatching { urlFocusRequester.requestFocus() }
                     }
                     keyboardController?.hide()
                 }
@@ -471,11 +469,9 @@ fun PlaylistSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 LaunchedEffect(Unit) {
-                    for (attempt in 0 until 10) {
-                        delay(50)
-                        if (runCatching { epgFocusRequester.requestFocus() }.getOrDefault(false)) {
-                            break
-                        }
+                    for (attempt in 0 until 6) {
+                        delay(60)
+                        runCatching { epgFocusRequester.requestFocus() }
                     }
                     keyboardController?.hide()
                 }
