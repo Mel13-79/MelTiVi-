@@ -30,3 +30,13 @@
 - Пушить в main, удалять ветки, делать force push.
 - Менять версию приложения без просьбы (поднимается только перед важной сборкой).
 - Переписывать файлы целиком и добавлять библиотеки без согласования.
+
+## Скиллы проекта
+В .agents/skills/ установлены Agent Skills (autoskills). Перед задачей по теме — прочитай SKILL.md соответствующего скилла:
+- android-kotlin-core — идиомы Kotlin, nullability, sealed/data-классы
+- android-compose-foundations — Compose: layouts, modifiers, темизация
+- android-architecture-clean — слоистая архитектура (UI/Domain/Data)
+- android-coroutines-flow — корутины, StateFlow, Flow
+- android-gradle-build-logic — Gradle, version catalog, build.gradle.kts
+- android-testing-unit — unit-тесты
+Правила из SKILL.md дополняют этот файл, но не отменяют его. При расхождении приоритет у AGENTS.md и прямых указаний пользователя.
