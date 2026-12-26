@@ -31,6 +31,14 @@
     <string name="playlists_loading">Загрузка плейлиста…</string>
     <string name="playlists_refreshing">Обновление плейлиста…</string>
     <string name="playlists_loaded_toast">Загружено каналов: %1$d</string>
+    <string name="qr_import_button">Импорт по QR</string>
+    <string name="qr_import_title">Импорт по QR-коду</string>
+    <string name="qr_import_hint">Отсканируйте код камерой второго устройства и отправьте ссылку на плейлист</string>
+    <string name="qr_import_url">Ссылка для второго устройства</string>
+    <string name="qr_import_waiting">Ожидание отправки со второго устройства…</string>
+    <string name="qr_import_error">Не удалось запустить сервер импорта</string>
+    <string name="qr_import_qr_error">Не удалось создать QR-код</string>
+    <string name="qr_import_close">Закрыть</string>
 
     <!-- Диалог добавления и настроек плейлиста -->
     <string name="dialog_add_playlist_title">Новый плейлист</string>

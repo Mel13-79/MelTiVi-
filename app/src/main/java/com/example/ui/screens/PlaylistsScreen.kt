@@ -1,21 +1,28 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.verticalScroll
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,9 +31,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,10 +48,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -57,6 +69,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.ui.AppUiMode
@@ -64,6 +80,8 @@ import com.example.ui.LocalAppUiMode
 import com.example.ui.components.AddPlaylistDialog
 import com.example.ui.components.DeletePlaylistDialog
 import com.example.ui.components.PlaylistSettingsDialog
+import com.example.ui.components.QrCodeGenerator
+import com.example.ui.components.QrImportServer
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.CardSurfaceElevated
 import com.example.ui.theme.ErrorRed
@@ -104,6 +122,9 @@ fun PlaylistsScreen(
     val addRequester = firstContentFocusRequester ?: addBtnFocusRequester
     // Акцент только под фокусом пульта, в покое кнопка обычная
     var addFocused by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
+    var qrFocused by remember { mutableStateOf(false) }
+    val qrRequester = remember { FocusRequester() }
 
     LaunchedEffect(playlists.isEmpty(), uiMode) {
         if (uiMode == AppUiMode.TvUi && playlists.isEmpty()) {
@@ -146,32 +167,51 @@ fun PlaylistsScreen(
                     }
                 }
 
-                Button(
-                    onClick = {
-                        onClearError()
-                        showAddDialog = true
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (addFocused) WarmOrange else CardSurface,
-                        contentColor = if (addFocused) ObsidianBg else TextPrimary
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .focusRequester(addRequester)
-                        .onFocusChanged { addFocused = it.isFocused }
-                        .minimumInteractiveComponentSize()
-                        .testTag("add_playlist_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.playlists_add_button),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            onClearError()
+                            showQrDialog = true
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .focusRequester(qrRequester)
+                            .onFocusChanged { qrFocused = it.isFocused }
+                            .testTag("qr_import_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.QrCode,
+                            contentDescription = stringResource(R.string.qr_import_button),
+                            tint = if (qrFocused) WarmOrange else TextPrimary
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            onClearError()
+                            showAddDialog = true
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (addFocused) WarmOrange else CardSurface,
+                            contentColor = if (addFocused) ObsidianBg else TextPrimary
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .focusRequester(addRequester)
+                            .onFocusChanged { addFocused = it.isFocused }
+                            .minimumInteractiveComponentSize()
+                            .testTag("add_playlist_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.playlists_add_button),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
 
@@ -246,6 +286,13 @@ fun PlaylistsScreen(
                     showAddDialog = false
                 }
             }
+        )
+    }
+
+    if (showQrDialog) {
+        QrImportDialog(
+            onDismiss = { showQrDialog = false },
+            onAddPlaylist = onAddPlaylist
         )
     }
 
@@ -642,4 +689,143 @@ private fun EmptyPlaylistsView(
             }
         }
     }
+}
+
+@Composable
+private fun QrImportDialog(
+    onDismiss: () -> Unit,
+    onAddPlaylist: (name: String, url: String, epgUrl: String?, onSuccess: () -> Unit) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val serverRef = remember { mutableStateOf<QrImportServer?>(null) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var displayUrl by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    val closeRequester = remember { FocusRequester() }
+
+    DisposableEffect(Unit) {
+        onDispose { serverRef.value?.stop() }
+    }
+
+    LaunchedEffect(Unit) {
+        val instance = QrImportServer()
+        serverRef.value = instance
+        val result = instance.start { name, url, epgUrl ->
+            scope.launch {
+                onAddPlaylist(name, url, epgUrl) { onDismiss() }
+            }
+            Unit
+        }
+        if (result.isSuccess) {
+            val address = result.getOrThrow()
+            loading = false
+            displayUrl = address
+            qrBitmap = withContext(Dispatchers.Default) { QrCodeGenerator.generate(address) }
+        } else {
+            loading = false
+            failed = true
+        }
+    }
+
+    LaunchedEffect(closeRequester) {
+        delay(100)
+        runCatching { closeRequester.requestFocus() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardSurfaceElevated,
+        titleContentColor = TextPrimary,
+        textContentColor = TextSecondary,
+        shape = RoundedCornerShape(22.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.qr_import_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = TextPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.qr_import_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                val errorMessage = if (failed) stringResource(R.string.qr_import_error) else null
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ErrorRed,
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.75f)
+                            .widthIn(max = 320.dp)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(ObsidianBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                color = WarmOrange,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(40.dp)
+                            )
+                        } else {
+                            val bitmap = qrBitmap
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = stringResource(R.string.qr_import_title),
+                                    modifier = Modifier.fillMaxSize().padding(16.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.qr_import_qr_error),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ErrorRed,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.qr_import_url),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMuted
+                    )
+                    Text(
+                        text = if (displayUrl.isEmpty()) stringResource(R.string.qr_import_waiting) else displayUrl,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRequester(closeRequester),
+                border = BorderStroke(1.dp, OutlineSubtle)
+            ) {
+                Text(stringResource(R.string.qr_import_close))
+            }
+        }
+    )
 }
