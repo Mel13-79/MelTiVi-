@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
@@ -73,6 +75,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusRestorer
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -324,8 +328,51 @@ private fun TvChannelsContent(
         }
     }
 
+    LaunchedEffect(lastWatchedChannel?.id, showSearchBar, activePlaylist.id) {
+        if (showSearchBar) {
+            delay(150)
+            runCatching { searchFocusRequester.requestFocus() }
+            return@LaunchedEffect
+        }
+        val target = lastWatchedChannel
+        if (target == null) {
+            delay(100)
+            runCatching { firstCategoryRequester.requestFocus() }
+            return@LaunchedEffect
+        }
+        val sectionIdx = displaySections.indexOfFirst { sec ->
+            sec.channels.any { it.id == target.id }
+        }
+        if (sectionIdx < 0) {
+            delay(100)
+            runCatching { firstCategoryRequester.requestFocus() }
+            return@LaunchedEffect
+        }
+        selectedTvGroupId = displaySections[sectionIdx].groupId
+        val channelIdx = displaySections[sectionIdx].channels.indexOfFirst { it.id == target.id }
+        if (channelIdx < 0) {
+            delay(100)
+            runCatching { firstCategoryRequester.requestFocus() }
+            return@LaunchedEffect
+        }
+        focusedChannelIndex = channelIdx
+        channelListState.scrollToItem(channelIdx)
+        delay(250)
+        var retries = 0
+        while (retries < 10 && channelFocusRequesters[target.id] == null) {
+            delay(50)
+            retries += 1
+        }
+        val channelRequester = channelFocusRequesters[target.id]
+        if (channelRequester != null) {
+            runCatching { channelRequester.requestFocus() }
+        } else {
+            runCatching { firstCategoryRequester.requestFocus() }
+        }
+    }
+
     Row(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().focusRestorer(),
         horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         // ========== КАТЕГОРИИ (20%) ==========
@@ -353,6 +400,7 @@ private fun TvChannelsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .focusRestorer()
             ) {
                 itemsIndexed(
                     items = displaySections,
@@ -546,6 +594,7 @@ private fun TvChannelsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                        .focusRestorer()
                 ) {
                     items(items = currentGroupChannels, key = { it.id }) { channel ->
                         val index = currentGroupChannels.indexOfFirst { it.id == channel.id }

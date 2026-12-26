@@ -50,6 +50,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -184,6 +185,8 @@ fun MelTiViApp(
         LocalAppUiMode provides uiMode,
         LocalInterfaceTransparency provides themeSettings.transparency
     ) {
+        var playerOpen by remember { mutableStateOf(false) }
+
         NavHost(
             navController = navController,
             startDestination = SplashRoute
@@ -234,7 +237,7 @@ fun MelTiViApp(
                 }
 
                 // Нажатие Back на второстепенных вкладках возвращает на «Общие»
-                BackHandler(enabled = selectedTab != MainTab.HOME && playlists.isNotEmpty()) {
+                BackHandler(enabled = selectedTab != MainTab.HOME && playlists.isNotEmpty() && !playerOpen) {
                     selectedTab = if (selectedTab == MainTab.GUIDE || selectedTab == MainTab.PLAYLISTS || selectedTab == MainTab.ABOUT) MainTab.SETTINGS else MainTab.HOME
                 }
 
@@ -371,7 +374,7 @@ fun MelTiViApp(
                     }
                     var menuHasFocus by remember { mutableStateOf(false) }
                     // Back из содержимого возвращает курсор в левое меню на пункт текущего раздела
-                    BackHandler(enabled = !menuHasFocus && selectedTab.menuTab() == selectedTab) {
+                    BackHandler(enabled = !menuHasFocus && selectedTab.menuTab() == selectedTab && !playerOpen) {
                         runCatching { menuRequesters[selectedTab.menuTab()]?.requestFocus() }
                     }
                     Scaffold(
@@ -511,6 +514,10 @@ fun MelTiViApp(
 
             composable<PlayerRoute> {
                 val activeChannel = currentPlayingChannel
+                DisposableEffect(activeChannel) {
+                    playerOpen = activeChannel != null
+                    onDispose { playerOpen = false }
+                }
                 if (activeChannel != null) {
                     PlayerScreen(
                         channel = activeChannel,
