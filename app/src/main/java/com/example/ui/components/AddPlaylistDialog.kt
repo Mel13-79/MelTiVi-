@@ -4,7 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangementimport androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequesterimport androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -74,7 +76,8 @@ import com.example.ui.AppUiMode
 import com.example.ui.LocalAppUiMode
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ObsidianBgimport com.example.ui.theme.OutlineSubtle
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.OutlineSubtle
 
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
