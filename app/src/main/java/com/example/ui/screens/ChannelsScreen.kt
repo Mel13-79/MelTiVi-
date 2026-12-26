@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalFoundationApi::class)
-
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
@@ -75,8 +73,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusRestorer
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -372,7 +368,7 @@ private fun TvChannelsContent(
     }
 
     Row(
-        modifier = modifier.fillMaxSize().focusRestorer(),
+        modifier = modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         // ========== КАТЕГОРИИ (20%) ==========
@@ -400,7 +396,7 @@ private fun TvChannelsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .focusRestorer()
+                    
             ) {
                 itemsIndexed(
                     items = displaySections,
@@ -594,7 +590,7 @@ private fun TvChannelsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .focusRestorer()
+                        
                 ) {
                     items(items = currentGroupChannels, key = { it.id }) { channel ->
                         val index = currentGroupChannels.indexOfFirst { it.id == channel.id }
