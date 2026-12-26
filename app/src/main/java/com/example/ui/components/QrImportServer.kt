@@ -16,7 +16,7 @@ import java.net.Socket
 import java.net.URLDecoder
 import java.util.concurrent.atomic.AtomicBoolean
 
-class QrImportServer(private val port: Int = 8080) {
+class QrImportServer(private val ports: List<Int> = listOf(8080, 8081, 8888, 9090)) {
 
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
@@ -26,20 +26,32 @@ class QrImportServer(private val port: Int = 8080) {
         onPlaylist: suspend (name: String, url: String, epgUrl: String?) -> Unit
     ): Result<String> = runCatching {
         withContext(Dispatchers.IO) {
-            val socket = ServerSocket(port)
-            serverSocket = socket
-            running.set(true)
-            scope.launch {
-                while (running.get()) {
-                    val client = try {
-                        socket.accept()
-                    } catch (e: Exception) {
-                        if (running.get()) continue else break
-                    }
-                    launch { handleClient(client, onPlaylist) }
+            var usedPort: Int? = null
+            var lastError: Exception? = null
+            for (port in ports) {
+                val socket: ServerSocket
+                try {
+                    socket = ServerSocket(port)
+                } catch (e: Exception) {
+                    lastError = e
+                    continue
                 }
+                usedPort = port
+                serverSocket = socket
+                running.set(true)
+                scope.launch {
+                    while (running.get()) {
+                        val client = try {
+                            socket.accept()
+                        } catch (e: Exception) {
+                            if (running.get()) continue else break
+                        }
+                        launch { handleClient(client, onPlaylist) }
+                    }
+                }
+                return@withContext "http://${localIpAddress()}:$usedPort"
             }
-            "http://${localIpAddress()}:$port"
+            throw IllegalStateException("No free port. Last error: ${lastError?.message}")
         }
     }
 

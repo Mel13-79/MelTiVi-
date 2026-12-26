@@ -701,6 +701,7 @@ private fun QrImportDialog(
     var displayUrl by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var failureMessage by remember { mutableStateOf<String?>(null) }
     val closeRequester = remember { FocusRequester() }
 
     DisposableEffect(Unit) {
@@ -724,6 +725,7 @@ private fun QrImportDialog(
         } else {
             loading = false
             failed = true
+            failureMessage = result.exceptionOrNull()?.message
         }
     }
 
@@ -759,7 +761,7 @@ private fun QrImportDialog(
                     color = TextSecondary,
                     textAlign = TextAlign.Center
                 )
-                val errorMessage = if (failed) stringResource(R.string.qr_import_error) else null
+                val errorMessage = if (failed) failureMessage ?: stringResource(R.string.qr_import_error) else null
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage,
