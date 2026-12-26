@@ -2,6 +2,9 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -447,6 +450,58 @@ fun AddPlaylistDialog(
 }
 
 /**
+ * Строка категории в настройках плейлиста: название и переключатель видимости.
+ * Фокус и переключение управляются через Row, чтобы пульт мог пройти по списку.
+ */
+@Composable
+private fun GroupRow(
+    group: ChannelGroupEntity,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    requester: FocusRequester,
+    onUp: () -> Unit,
+    onDown: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(requester)
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.DirectionUp, Key.DirectionLeft -> {
+                            onUp()
+                            true
+                        }
+                        Key.DirectionDown, Key.DirectionRight -> {
+                            onDown()
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                            onCheckedChange(!checked)
+                            true
+                        }
+                        else -> false
+                    }
+                } else {
+                    false
+                }
+            }
+            .border(2.dp, if (focused) WarmOrange else Color.Transparent, RoundedCornerShape(10.dp))
+            .background(if (focused) WarmOrange.copy(alpha = 0.2f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = group.name, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
  * Диалог настроек плейлиста: изменение названия и ссылки на телегид XMLTV (.xml или .xml.gz).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -472,6 +527,7 @@ fun PlaylistSettingsDialog(
     val isTv = LocalAppUiMode.current == AppUiMode.TvUi
     val imeVisible = WindowInsets.isImeVisible
     var editField by remember { mutableStateOf(-1) }
+    val groupRequesters = remember(groups.size) { List(groups.size) { FocusRequester() } }
 
     val openKeyboard: (Int, FocusRequester) -> Unit = { index, requester ->
         editField = index
@@ -507,7 +563,7 @@ fun PlaylistSettingsDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
@@ -594,7 +650,7 @@ fun PlaylistSettingsDialog(
                         .onPreviewKeyEvent(
                             dpadKeys(
                                 onUp = { focusNow(urlFocusRequester) },
-                                onDown = { focusNow(saveButtonFocusRequester) },
+                                onDown = { if (groups.isNotEmpty()) focusNow(groupRequesters.first()) else focusNow(saveButtonFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(2, epgFocusRequester) }) else null,
                                 passThroughArrows = !isTv || editField == 2
                             )
@@ -610,21 +666,21 @@ fun PlaylistSettingsDialog(
                             style = MaterialTheme.typography.labelLarge,
                             color = WarmOrange
                         )
-                        groups.forEach { group ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = group.name,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Switch(
-                                    checked = group.isVisible,
-                                    onCheckedChange = { onToggleGroupVisible(group.id, it) }
-                                )
-                            }
+                        groups.forEachIndexed { index, group ->
+                            GroupRow(
+                                group = group,
+                                checked = group.isVisible,
+                                onCheckedChange = { onToggleGroupVisible(group.id, it) },
+                                requester = groupRequesters[index],
+                                onUp = {
+                                    if (index == 0) focusNow(epgFocusRequester)
+                                    else focusNow(groupRequesters[index - 1])
+                                },
+                                onDown = {
+                                    if (index == groups.lastIndex) focusNow(saveButtonFocusRequester)
+                                    else focusNow(groupRequesters[index + 1])
+                                }
+                            )
                         }
                     }
                 }
@@ -646,7 +702,7 @@ fun PlaylistSettingsDialog(
                         .onFocusChanged { saveFocused = it.isFocused }
                         .onPreviewKeyEvent(
                             dpadKeys(
-                                onUp = { focusNow(epgFocusRequester) },
+                                onUp = { if (groups.isNotEmpty()) focusNow(groupRequesters.last()) else focusNow(epgFocusRequester) },
                                 onDown = { focusNow(saveButtonFocusRequester) },
                                 onLeft = { focusNow(cancelFocusRequester) },
                                 onRight = { focusNow(saveButtonFocusRequester) }
@@ -670,7 +726,7 @@ fun PlaylistSettingsDialog(
                         .onFocusChanged { saveFocused = it.isFocused }
                         .onPreviewKeyEvent(
                             dpadKeys(
-                                onUp = { focusNow(epgFocusRequester) },
+                                onUp = { if (groups.isNotEmpty()) focusNow(groupRequesters.last()) else focusNow(epgFocusRequester) },
                                 onDown = { focusNow(saveButtonFocusRequester) },
                                 onLeft = { focusNow(cancelFocusRequester) },
                                 onRight = { focusNow(saveButtonFocusRequester) }
@@ -689,7 +745,7 @@ fun PlaylistSettingsDialog(
                     .focusRequester(cancelFocusRequester)
                     .onPreviewKeyEvent(
                         dpadKeys(
-                            onUp = { focusNow(epgFocusRequester) },
+                            onUp = { if (groups.isNotEmpty()) focusNow(groupRequesters.last()) else focusNow(epgFocusRequester) },
                             onDown = { focusNow(cancelFocusRequester) },
                             onLeft = { focusNow(cancelFocusRequester) },
                             onRight = { focusNow(saveButtonFocusRequester) }
