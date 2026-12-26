@@ -51,7 +51,9 @@ data class ChannelGroupEntity(
     @ColumnInfo(name = "channel_count")
     val channelCount: Int = 0,
     @ColumnInfo(name = "sort_order")
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    @ColumnInfo(name = "is_visible")
+    val isVisible: Boolean = true
 )
 
 /**

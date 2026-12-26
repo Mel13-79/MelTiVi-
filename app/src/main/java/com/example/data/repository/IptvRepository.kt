@@ -37,6 +37,10 @@ class IptvRepository(
     fun observeGroups(playlistId: Long): Flow<List<ChannelGroupEntity>> =
         dao.observeGroups(playlistId)
 
+    suspend fun setGroupVisible(groupId: Long, visible: Boolean) = withContext(Dispatchers.IO) {
+        dao.setGroupVisible(groupId, visible)
+    }
+
     fun observeChannels(playlistId: Long): Flow<List<ChannelEntity>> =
         dao.observeChannels(playlistId)
 

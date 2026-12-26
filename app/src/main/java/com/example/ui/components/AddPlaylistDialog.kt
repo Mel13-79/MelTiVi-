@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.ChannelGroupEntity
 import com.example.data.local.PlaylistEntity
 import com.example.ui.AppUiMode
 import com.example.ui.LocalAppUiMode
@@ -452,7 +454,9 @@ fun AddPlaylistDialog(
 fun PlaylistSettingsDialog(
     playlist: PlaylistEntity,
     onDismiss: () -> Unit,
-    onSave: (name: String, url: String, epgUrl: String?, loadEpgNow: Boolean) -> Unit
+    onSave: (name: String, url: String, epgUrl: String?, loadEpgNow: Boolean) -> Unit,
+    groups: List<ChannelGroupEntity> = emptyList(),
+    onToggleGroupVisible: (Long, Boolean) -> Unit = { _, _ -> }
 ) {
     var name by rememberSaveable(playlist.id) { mutableStateOf(playlist.name) }
     var url by rememberSaveable(playlist.id) { mutableStateOf(playlist.url.orEmpty()) }
@@ -598,6 +602,33 @@ fun PlaylistSettingsDialog(
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
                 )
+
+                if (groups.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Категории",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = WarmOrange
+                        )
+                        groups.forEach { group ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = group.name,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = group.isVisible,
+                                    onCheckedChange = { onToggleGroupVisible(group.id, it) }
+                                )
+                            }
+                        }
+                    }
+                }
+
             }
         },
         confirmButton = {

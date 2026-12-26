@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChannelEntity::class,
         EpgProgramEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MelTiViDatabase : RoomDatabase() {
@@ -27,6 +27,12 @@ abstract class MelTiViDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var instance: MelTiViDatabase? = null
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE channel_groups ADD COLUMN is_visible INTEGER NOT NULL DEFAULT 1")
+            }
+        }
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -64,7 +70,7 @@ abstract class MelTiViDatabase : RoomDatabase() {
                     MelTiViDatabase::class.java,
                     "meltivi_database.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

@@ -307,7 +307,7 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         val byGroup = channels.groupBy { it.groupId }
-        for (group in groupList) {
+        for (group in groupList.filter { it.isVisible }) {
             val list = byGroup[group.id]
             if (!list.isNullOrEmpty()) {
                 sections.add(
@@ -386,6 +386,10 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             repository.saveLastPlaylist(playlistId)
         }
+    }
+
+    fun setGroupVisible(groupId: Long, visible: Boolean) {
+        viewModelScope.launch { repository.setGroupVisible(groupId, visible) }
     }
 
     fun selectGroup(groupId: Long?) {

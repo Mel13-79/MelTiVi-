@@ -51,6 +51,9 @@ interface MelTiViDao {
     @Query("DELETE FROM channel_groups WHERE playlist_id = :playlistId")
     suspend fun deleteGroupsByPlaylist(playlistId: Long)
 
+    @Query("UPDATE channel_groups SET is_visible = :visible WHERE id = :groupId")
+    suspend fun setGroupVisible(groupId: Long, visible: Boolean)
+
     // --- Каналы ---
 
     @Query("SELECT * FROM channels WHERE playlist_id = :playlistId ORDER BY sort_order ASC")

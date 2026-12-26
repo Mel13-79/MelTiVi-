@@ -73,6 +73,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.R
+import com.example.data.local.ChannelGroupEntity
 import com.example.data.local.PlaylistEntity
 import com.example.ui.AppUiMode
 import com.example.ui.LocalAppUiMode
@@ -109,6 +110,8 @@ fun PlaylistsScreen(
     onUpdatePlaylistSettings: (playlistId: Long, name: String, url: String, epgUrl: String?, loadEpgNow: Boolean, onSuccess: () -> Unit) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onClearError: () -> Unit,
+    groups: List<ChannelGroupEntity> = emptyList(),
+    onToggleGroupVisible: (Long, Boolean) -> Unit = { _, _ -> },
     firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
@@ -303,7 +306,9 @@ fun PlaylistsScreen(
                 onUpdatePlaylistSettings(target.id, newName, newUrl, newEpgUrl, loadEpgNow) {
                     playlistForSettings = null
                 }
-            }
+            },
+            groups = groups,
+            onToggleGroupVisible = onToggleGroupVisible
         )
     }
 

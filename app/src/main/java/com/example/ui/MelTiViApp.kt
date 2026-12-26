@@ -321,6 +321,8 @@ fun MelTiViApp(
                                 },
                                 onDeletePlaylist = viewModel::deletePlaylist,
                                 onClearError = viewModel::clearError,
+                                groups = groups,
+                                onToggleGroupVisible = { id, visible -> viewModel.setGroupVisible(id, visible) },
                                 firstContentFocusRequester = contentFocusRequester
                             )
                         }
