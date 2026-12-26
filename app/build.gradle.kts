@@ -21,8 +21,8 @@ android {
     applicationId = "com.aistudio.meltivi.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 40
-    versionName = "1.0.39"
+    versionCode = 41
+    versionName = "1.0.40"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -130,6 +130,7 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation(libs.zxing.core)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   implementation(libs.androidx.media3.exoplayer)
