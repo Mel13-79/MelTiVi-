@@ -4,7 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangementimport androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,7 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRequesterimport androidx.compose.ui.focus.onFocusChanged
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
@@ -73,17 +74,13 @@ import com.example.ui.AppUiMode
 import com.example.ui.LocalAppUiMode
 import com.example.ui.theme.CardSurface
 import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.ObsidianBgimport com.example.ui.theme.OutlineSubtle
+
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private const val EPG_QUICK_PICK_COMPRESSED_URL =
-    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/data/epg.xml.gz"
-private const val EPG_QUICK_PICK_ALTERNATIVE_URL =
-    "https://raw.githubusercontent.com/Lorax121/epg_v2/main/data/epg2.xml.gz"
 
 private fun focusNow(requester: FocusRequester) {
     runCatching { requester.requestFocus() }
@@ -199,39 +196,6 @@ private fun OverlayDialog(
     }
 }
 
-/** Строка предустановленных ссылок EPG над полем ввода: чип подставляет URL в поле. */
-@Composable
-private fun EpgQuickPickRow(
-    onPick: (String) -> Unit,
-    enabled: Boolean = true,
-    chip1Modifier: Modifier = Modifier,
-    chip2Modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.epg_quick_pick_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = TextSecondary
-        )
-        AssistChip(
-            onClick = { onPick(EPG_QUICK_PICK_COMPRESSED_URL) },
-            enabled = enabled,
-            label = { Text(stringResource(R.string.epg_quick_pick_compressed)) },
-            modifier = chip1Modifier.testTag("epg_quick_pick_compressed_chip")
-        )
-        AssistChip(
-            onClick = { onPick(EPG_QUICK_PICK_ALTERNATIVE_URL) },
-            enabled = enabled,
-            label = { Text(stringResource(R.string.epg_quick_pick_alternative)) },
-            modifier = chip2Modifier.testTag("epg_quick_pick_alternative_chip")
-        )
-    }
-}
-
 /**
  * Диалог добавления нового IPTV-плейлиста по URL в формате M3U (и необязательной ссылки XMLTV).
  * Поддерживает как сенсорный ввод, так и навигацию с пульта ТВ.
@@ -249,11 +213,10 @@ fun AddPlaylistDialog(
     var epgUrl by rememberSaveable { mutableStateOf("") }
     val nameFocusRequester = remember { FocusRequester() }
     val urlFocusRequester = remember { FocusRequester() }
-    val chip1FocusRequester = remember { FocusRequester() }
-    val chip2FocusRequester = remember { FocusRequester() }
     val epgFocusRequester = remember { FocusRequester() }
     val saveButtonFocusRequester = remember { FocusRequester() }
     val cancelFocusRequester = remember { FocusRequester() }
+    var saveFocused by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val keyboardScope = rememberCoroutineScope()
     val isTv = LocalAppUiMode.current == AppUiMode.TvUi
@@ -356,32 +319,7 @@ fun AddPlaylistDialog(
                         .testTag("playlist_url_input")
                 )
 
-                EpgQuickPickRow(
-                    onPick = { epgUrl = it },
-                    enabled = !isLoading,
-                    chip1Modifier = Modifier
-                        .focusRequester(chip1FocusRequester)
-                        .onPreviewKeyEvent(
-                            dpadKeys(
-                                onUp = { focusNow(urlFocusRequester) },
-                                onDown = { focusNow(epgFocusRequester) },
-                                onLeft = { focusNow(chip1FocusRequester) },
-                                onRight = { focusNow(chip2FocusRequester) }
-                            )
-                        ),
-                    chip2Modifier = Modifier
-                        .focusRequester(chip2FocusRequester)
-                        .onPreviewKeyEvent(
-                            dpadKeys(
-                                onUp = { focusNow(urlFocusRequester) },
-                                onDown = { focusNow(epgFocusRequester) },
-                                onLeft = { focusNow(chip1FocusRequester) },
-                                onRight = { focusNow(chip2FocusRequester) }
-                            )
-                        )
-                )
-
-                OutlinedTextField(
+                                OutlinedTextField(
                     value = epgUrl,
                     onValueChange = { epgUrl = it },
                     enabled = !isLoading,
@@ -449,15 +387,18 @@ fun AddPlaylistDialog(
             }
         },
         confirmButton = {
-            Button(
+            OutlinedButton(
                 onClick = { onConfirm(name, url, epgUrl.ifBlank { null }) },
                 enabled = !isLoading,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = WarmOrange,
-                    contentColor = ObsidianBg
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (saveFocused) WarmOrange.copy(alpha = 0.2f) else CardSurface,
+                    contentColor = if (saveFocused) WarmOrange else TextPrimary
                 ),
+                border = BorderStroke(if (saveFocused) 2.dp else 1.dp, if (saveFocused) WarmOrange else OutlineSubtle),
                 modifier = Modifier
                     .focusRequester(saveButtonFocusRequester)
+
+                    .onFocusChanged { saveFocused = it.isFocused }
                     .onPreviewKeyEvent(
                         dpadKeys(
                             onUp = { focusNow(epgFocusRequester) },
@@ -515,11 +456,10 @@ fun PlaylistSettingsDialog(
     var epgUrl by rememberSaveable(playlist.id) { mutableStateOf(playlist.epgUrl.orEmpty()) }
     val nameFocusRequester = remember { FocusRequester() }
     val urlFocusRequester = remember { FocusRequester() }
-    val chip1FocusRequester = remember { FocusRequester() }
-    val chip2FocusRequester = remember { FocusRequester() }
     val epgFocusRequester = remember { FocusRequester() }
     val saveButtonFocusRequester = remember { FocusRequester() }
     val cancelFocusRequester = remember { FocusRequester() }
+    var saveFocused by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val keyboardScope = rememberCoroutineScope()
     val isTv = LocalAppUiMode.current == AppUiMode.TvUi
@@ -618,31 +558,7 @@ fun PlaylistSettingsDialog(
                         .testTag("settings_playlist_url_input")
                 )
 
-                EpgQuickPickRow(
-                    onPick = { epgUrl = it },
-                    chip1Modifier = Modifier
-                        .focusRequester(chip1FocusRequester)
-                        .onPreviewKeyEvent(
-                            dpadKeys(
-                                onUp = { focusNow(urlFocusRequester) },
-                                onDown = { focusNow(epgFocusRequester) },
-                                onLeft = { focusNow(chip1FocusRequester) },
-                                onRight = { focusNow(chip2FocusRequester) }
-                            )
-                        ),
-                    chip2Modifier = Modifier
-                        .focusRequester(chip2FocusRequester)
-                        .onPreviewKeyEvent(
-                            dpadKeys(
-                                onUp = { focusNow(urlFocusRequester) },
-                                onDown = { focusNow(epgFocusRequester) },
-                                onLeft = { focusNow(chip1FocusRequester) },
-                                onRight = { focusNow(chip2FocusRequester) }
-                            )
-                        )
-                )
-
-                OutlinedTextField(
+                                OutlinedTextField(
                     value = epgUrl,
                     onValueChange = { epgUrl = it },
                     singleLine = true,
@@ -683,14 +599,17 @@ fun PlaylistSettingsDialog(
         },
         confirmButton = {
             if (epgUrl.isNotBlank()) {
-                Button(
+                OutlinedButton(
                     onClick = { onSave(name, url, epgUrl.trim(), true) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WarmOrange,
-                        contentColor = ObsidianBg
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (saveFocused) WarmOrange.copy(alpha = 0.2f) else CardSurface,
+                        contentColor = if (saveFocused) WarmOrange else TextPrimary
                     ),
+                    border = BorderStroke(if (saveFocused) 2.dp else 1.dp, if (saveFocused) WarmOrange else OutlineSubtle),
                     modifier = Modifier
                         .focusRequester(saveButtonFocusRequester)
+
+                        .onFocusChanged { saveFocused = it.isFocused }
                         .onPreviewKeyEvent(
                             dpadKeys(
                                 onUp = { focusNow(epgFocusRequester) },
@@ -704,14 +623,17 @@ fun PlaylistSettingsDialog(
                     Text(stringResource(R.string.dialog_save_and_load_epg))
                 }
             } else {
-                Button(
+                OutlinedButton(
                     onClick = { onSave(name, url, null, false) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WarmOrange,
-                        contentColor = ObsidianBg
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (saveFocused) WarmOrange.copy(alpha = 0.2f) else CardSurface,
+                        contentColor = if (saveFocused) WarmOrange else TextPrimary
                     ),
+                    border = BorderStroke(if (saveFocused) 2.dp else 1.dp, if (saveFocused) WarmOrange else OutlineSubtle),
                     modifier = Modifier
                         .focusRequester(saveButtonFocusRequester)
+
+                        .onFocusChanged { saveFocused = it.isFocused }
                         .onPreviewKeyEvent(
                             dpadKeys(
                                 onUp = { focusNow(epgFocusRequester) },
