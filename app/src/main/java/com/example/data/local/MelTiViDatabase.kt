@@ -27,7 +27,7 @@ abstract class MelTiViDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var instance: MelTiViDatabase? = null
-        val DB_NAME = "meltivi_database.db"
+        const val DB_NAME = "meltivi_database.db"
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
