@@ -161,6 +161,11 @@ fun MelTiViApp(
     val activePlaylist by viewModel.activePlaylist.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val allChannels by viewModel.allChannels.collectAsStateWithLifecycle()
+
+    val guideChannels = remember(allChannels, groups) {
+        val hiddenGroupIds = groups.filter { !it.isVisible }.map { it.id }.toSet()
+        allChannels.filter { it.groupId !in hiddenGroupIds }
+    }
     val filteredChannels by viewModel.filteredChannels.collectAsStateWithLifecycle()
     val groupedSections by viewModel.groupedSections.collectAsStateWithLifecycle()
     val epgProgramsByChannel by viewModel.epgProgramsByChannel.collectAsStateWithLifecycle()
@@ -281,7 +286,7 @@ fun MelTiViApp(
                         MainTab.GUIDE -> {
                             TvGuideScreen(
                                 activePlaylist = activePlaylist,
-                                channels = allChannels,
+                                channels = guideChannels,
                                 epgProgramsByChannel = epgProgramsByChannel,
                                 currentTimeMs = currentTimeMs,
                                 isRefreshingEpg = isRefreshingEpg,
@@ -294,7 +299,7 @@ fun MelTiViApp(
                                 onNavigateToPlaylists = { selectedTab = MainTab.PLAYLISTS },
                                 firstContentFocusRequester = contentFocusRequester,
                                 onWatchChannel = { channel ->
-                                    openChannelInPlayer(channel, allChannels)
+                                    openChannelInPlayer(channel, guideChannels)
                                 }
                             )
                         }
