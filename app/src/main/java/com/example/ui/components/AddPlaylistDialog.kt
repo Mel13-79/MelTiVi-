@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +57,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 
@@ -470,7 +469,7 @@ private fun GroupRow(
             .fillMaxWidth()
             .focusRequester(requester)
             .focusable()
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.hasFocus }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
@@ -504,11 +503,21 @@ private fun GroupRow(
             color = if (focused) WarmOrange else TextPrimary,
             fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal
         )
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            modifier = Modifier.focusProperties { canFocus = false }
-        )
+        Box(
+            modifier = Modifier
+                .size(52.dp, 30.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(if (checked) WarmOrange else OutlineSubtle)
+                .padding(3.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) ObsidianBg else TextPrimary)
+            )
+        }
     }
 }
 

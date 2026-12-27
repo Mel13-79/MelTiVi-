@@ -10,6 +10,7 @@ import com.example.data.local.ChannelGroupEntity
 import com.example.data.local.EpgProgramEntity
 import com.example.data.local.LastPlaybackState
 import com.example.data.local.MelTiViDatabase
+import com.example.data.local.MelTiViDatabase.DB_NAME
 import com.example.data.local.PlaybackPreferences
 import com.example.data.local.PlaylistEntity
 import com.example.data.network.EpgDownloader
@@ -132,7 +133,7 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             val count = repository.getEpgProgramCount()
             val avgDesc = repository.getEpgAvgDescLength()
             val duplicateGroups = repository.getEpgDuplicateGroups()
-            val dbSizeMb = getApplication<Application>().getDatabasePath("meltivi.db").length() / (1024.0 * 1024.0)
+            val dbSizeMb = getApplication<Application>().getDatabasePath(DB_NAME).length() / (1024.0 * 1024.0)
             _epgDiagnostics.value = buildString {
                 append("Строк: ")
                 append(count)
