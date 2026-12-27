@@ -469,8 +469,8 @@ private fun GroupRow(
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(requester)
+            .onFocusChanged { focused = it.isFocused }
             .focusable()
-            .onFocusChanged { focused = it.hasFocus }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
@@ -492,8 +492,9 @@ private fun GroupRow(
                     false
                 }
             }
-            .border(3.dp, if (focused) WarmOrange else Color.Transparent, RoundedCornerShape(12.dp))
-            .background(if (focused) WarmOrange.copy(alpha = 0.35f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .testTag("group_row_${group.id}")
+            .border(2.dp, if (focused) WarmOrange else Color.Transparent, RoundedCornerShape(12.dp))
+            .background(if (focused) WarmOrange.copy(alpha = 0.15f) else Color.Transparent, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
