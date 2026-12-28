@@ -250,14 +250,18 @@ private fun TvChannelsContent(
     val channelFirstItemRequester = remember { FocusRequester() }
     val channelLastItemRequester = remember { FocusRequester() }
     // Превью: первое ОК запускает видео в углу, повторное ОК на том же канале открывает плеер
-    var previewChannel by remember(activePlaylist.id) { mutableStateOf<ChannelEntity?>(null) }
+    var previewChannelId by rememberSaveable(activePlaylist.id) { mutableStateOf<Long?>(null) }
+    val previewChannel: ChannelEntity? = previewChannelId?.let { pid ->
+        filteredChannels.firstOrNull { it.id == pid }
+            ?: lastWatchedChannel?.takeIf { it.id == pid }
+    }
+    // Любой вход в полный плеер запоминает канал: после возврата снова играет превью
+    val openPlayer: (ChannelEntity) -> Unit = { ch ->
+        previewChannelId = ch.id
+        onChannelClick(ch)
+    }
     val handleChannelClick: (ChannelEntity) -> Unit = { ch ->
-        if (previewChannel?.id == ch.id) {
-            previewChannel = null
-            onChannelClick(ch)
-        } else {
-            previewChannel = ch
-        }
+        if (previewChannelId == ch.id) openPlayer(ch) else previewChannelId = ch.id
     }
     val scope = rememberCoroutineScope()
     val categoryListState = rememberLazyListState()
@@ -735,7 +739,7 @@ private fun TvChannelsContent(
                         nowNext = channelNowNextMap[spotlightChannel.id],
                         currentTimeMs = currentTimeMs,
                         isLastWatched = spotlightChannel.id == lastWatchedChannel?.id,
-                        onWatchClick = { onChannelClick(spotlightChannel) },
+                        onWatchClick = { openPlayer(spotlightChannel) },
                         onToggleFavorite = { onToggleFavorite(spotlightChannel) },
                         modifier = if (previewChannel != null) Modifier.fillMaxHeight().fillMaxWidth(0.5f) else Modifier.fillMaxSize()
                     )
@@ -775,7 +779,7 @@ private fun TvChannelsContent(
                 currentTimeMs = currentTimeMs,
                 focusRequester = epgFocusRequester,
                 channelRequesterFor = { id -> channelFocusRequesters[id] },
-                onProgramClick = { channel, _ -> onChannelClick(channel) },
+                onProgramClick = { channel, _ -> openPlayer(channel) },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -910,7 +914,7 @@ private fun EpgChannelRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(EpgRowHeight)
+            .height(if (isSpotlight) EpgRowHeight * 2 else EpgRowHeight)
             .then(
                 if (rowEntryRequester != null) {
                     Modifier
@@ -937,7 +941,7 @@ private fun EpgChannelRow(
                 logoUrl = channel.logoUrl,
                 cornerRadius = 6.dp,
                 contentPadding = 3.dp,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(if (isSpotlight) 36.dp else 26.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
