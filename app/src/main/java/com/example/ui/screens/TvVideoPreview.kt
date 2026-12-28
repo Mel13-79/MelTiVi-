@@ -86,9 +86,7 @@ fun BoxScope.TvVideoPreviewCorner(streamUrl: String) {
 
     Box(
         modifier = Modifier
-            .align(Alignment.TopEnd)
-            .fillMaxWidth(0.48f)
-            .aspectRatio(16f / 9f)
+            .fillMaxSize()
             .clip(RoundedCornerShape(12.dp))
             .background(Color.Black)
     ) {
