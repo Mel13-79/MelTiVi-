@@ -270,6 +270,7 @@ class IptvRepository(
             .putLong("last_delta", if (sizeBefore > 0L) sizeAfter - sizeBefore else 0L)
             .apply()
         dao.replaceEpgForPlaylist(playlistId, collected.values.toList(), System.currentTimeMillis())
+        onProgress(1000L, 1000L)
         collected.size
     }
 

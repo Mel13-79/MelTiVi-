@@ -52,11 +52,13 @@ class EpgDownloader(
         val file = File(context.cacheDir, "epg_download.tmp")
         try {
             // 1) Надёжная загрузка в файл (докачка + повторы)
-            downloadToFile(url, file, onProgress)
+            downloadToFile(url, file) { done, total ->
+                onProgress?.invoke(if (total > 0) done * 150L / total else 0L, 1000L)
+            }
 
             // 2) Разбор уже полностью скачанного файла
             try {
-                openXml(file).use { xml ->
+                openXml(file, onProgress).use { xml ->
                     parser.parseStreaming(xml, onBatch = onBatch, onChannelIcons = onChannelIcons)
                 }
             } catch (e: IOException) {
@@ -142,8 +144,9 @@ class EpgDownloader(
         throw lastError ?: IOException("EPG download failed")
     }
 
-    private fun openXml(file: File): InputStream {
-        val raw = FileInputStream(file).buffered(256 * 1024)
+    private fun openXml(file: File, onProgress: ((Long, Long) -> Unit)?): InputStream {
+        val counting = CountingInputStream(FileInputStream(file), file.length().coerceAtLeast(1L), onProgress)
+        val raw = counting.buffered(256 * 1024)
         raw.mark(2)
         val b1 = raw.read()
         val b2 = raw.read()
@@ -153,5 +156,37 @@ class EpgDownloader(
 
     private companion object {
         const val MAX_ATTEMPTS = 8
+    }
+}
+
+/** Считает прочитанные байты файла и переводит их в шкалу 150..950 из 1000. */
+private class CountingInputStream(
+    input: InputStream,
+    private val size: Long,
+    private val callback: ((Long, Long) -> Unit)?
+) : java.io.FilterInputStream(input) {
+    private var consumed = 0L
+    private var last = -1L
+
+    private fun report(n: Long) {
+        if (n <= 0) return
+        consumed += n
+        val p = minOf(150L + consumed * 800L / size, 950L)
+        if (p != last) {
+            last = p
+            callback?.invoke(p, 1000L)
+        }
+    }
+
+    override fun read(): Int {
+        val b = super.read()
+        if (b >= 0) report(1)
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val n = super.read(b, off, len)
+        if (n > 0) report(n.toLong())
+        return n
     }
 }
