@@ -169,6 +169,7 @@ fun MelTiViApp(
     val filteredChannels by viewModel.filteredChannels.collectAsStateWithLifecycle()
     val groupedSections by viewModel.groupedSections.collectAsStateWithLifecycle()
     val epgProgramsByChannel by viewModel.epgProgramsByChannel.collectAsStateWithLifecycle()
+    val epgSizeText by viewModel.epgSizeText.collectAsStateWithLifecycle()
     val channelNowNextMap by viewModel.channelNowNextMap.collectAsStateWithLifecycle()
     val currentTimeMs by viewModel.currentTimeMs.collectAsStateWithLifecycle()
     val lastWatchedChannel by viewModel.lastWatchedChannel.collectAsStateWithLifecycle()
@@ -292,6 +293,7 @@ fun MelTiViApp(
                                 isRefreshingEpg = isRefreshingEpg,
                                 epgLoadProgress = epgLoadProgress,
                                 epgUpdatedAt = activePlaylist?.epgUpdatedAt,
+                                epgSizeText = epgSizeText,
                                 onRefreshEpg = { viewModel.refreshEpg() },
                                 onOpenPlaylistSettings = { playlist ->
                                     settingsTargetPlaylist = playlist

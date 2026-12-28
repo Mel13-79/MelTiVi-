@@ -123,6 +123,7 @@ fun TvGuideScreen(
     isRefreshingEpg: Boolean,
     epgLoadProgress: EpgLoadProgress?,
     epgUpdatedAt: Long? = null,
+    epgSizeText: String? = null,
     onRefreshEpg: () -> Unit,
     onOpenPlaylistSettings: (PlaylistEntity) -> Unit,
     onNavigateToPlaylists: () -> Unit,
@@ -375,7 +376,7 @@ fun TvGuideScreen(
                 ) {
                     val dateText = epgUpdatedAt?.let { ts ->
                         val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm")
-                        "Обновлено: ${sdf.format(Date(ts))}"
+                        "Обновлено: ${sdf.format(Date(ts))}" + (epgSizeText?.let { "  •  $it" } ?: "")
                     } ?: "Еще не обновлялось"
                     Text(
                         text = dateText,

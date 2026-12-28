@@ -219,6 +219,12 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    val epgSizeText: StateFlow<String?> = activePlaylist
+        .flatMapLatest { playlist ->
+            flow<String?> { emit(if (playlist == null) null else repository.getEpgSizeText()) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val currentTimeMs: StateFlow<Long> = tickerFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), System.currentTimeMillis())
 

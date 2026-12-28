@@ -97,6 +97,9 @@ interface MelTiViDao {
     @Query("SELECT COUNT(*) FROM epg_programs")
     suspend fun getEpgProgramCount(): Long
 
+    @Query("SELECT COALESCE(SUM(LENGTH(CAST(title AS BLOB)) + COALESCE(LENGTH(CAST(description AS BLOB)), 0) + COALESCE(LENGTH(CAST(category AS BLOB)), 0) + 120), 0) FROM epg_programs")
+    suspend fun getEpgSizeBytes(): Long
+
     @Query("SELECT COALESCE(AVG(LENGTH(description)), 0) FROM epg_programs")
     suspend fun getEpgAvgDescLength(): Double
 

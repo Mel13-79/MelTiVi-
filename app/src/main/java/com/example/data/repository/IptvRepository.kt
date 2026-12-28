@@ -161,6 +161,24 @@ class IptvRepository(
         }
     }
 
+    private val epgStatsPrefs
+        get() = context.getSharedPreferences("epg_stats", android.content.Context.MODE_PRIVATE)
+
+    private fun formatEpgMb(bytes: Long): String =
+        String.format(java.util.Locale("ru"), "%.1f МБ", bytes / 1048576.0)
+
+    suspend fun getEpgSizeText(): String? = withContext(Dispatchers.IO) {
+        val bytes = dao.getEpgSizeBytes()
+        if (bytes <= 0L) return@withContext null
+        val delta = epgStatsPrefs.getLong("last_delta", 0L)
+        val suffix = when {
+            delta > 0L -> " (+${formatEpgMb(delta)})"
+            delta < 0L -> " (−${formatEpgMb(-delta)})"
+            else -> ""
+        }
+        "Телегид: ${formatEpgMb(bytes)}$suffix"
+    }
+
     suspend fun getEpgProgramCount(): Long = withContext(Dispatchers.IO) {
         dao.getEpgProgramCount()
     }
@@ -243,6 +261,14 @@ class IptvRepository(
         }
 
         // Одна транзакция: старый телегид заменяется новым, UI обновляется один раз.
+        val sizeBefore = dao.getEpgSizeBytes()
+        val sizeAfter = collected.values.sumOf {
+            (it.title.toByteArray().size + (it.description?.toByteArray()?.size ?: 0) +
+                (it.category?.toByteArray()?.size ?: 0) + 120).toLong()
+        }
+        epgStatsPrefs.edit()
+            .putLong("last_delta", if (sizeBefore > 0L) sizeAfter - sizeBefore else 0L)
+            .apply()
         dao.replaceEpgForPlaylist(playlistId, collected.values.toList(), System.currentTimeMillis())
         collected.size
     }
