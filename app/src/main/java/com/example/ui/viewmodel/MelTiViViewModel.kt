@@ -122,10 +122,12 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
         )
 
     /**
-     * Диагностика раздутия базы EPG (выводится в «О программе»).
+     * Диагностика раздутия базы EPG (выводится в «Телепрограмме»).
      */
     private val _epgDiagnostics = MutableStateFlow("")
     val epgDiagnostics: StateFlow<String> = _epgDiagnostics.asStateFlow()
+    private var prevEpgCount: Long = -1L
+    private var prevEpgSizeMb: Double = -1.0
 
     fun loadEpgDiagnostics() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -133,9 +135,14 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             val avgDesc = repository.getEpgAvgDescLength()
             val duplicateGroups = repository.getEpgDuplicateGroups()
             val dbSizeMb = getApplication<Application>().getDatabasePath(MelTiViDatabase.DB_NAME).length() / (1024.0 * 1024.0)
+            val countDelta = if (prevEpgCount >= 0) count - prevEpgCount else null
+            val sizeDelta = if (prevEpgSizeMb >= 0) dbSizeMb - prevEpgSizeMb else null
+            prevEpgCount = count
+            prevEpgSizeMb = dbSizeMb
             _epgDiagnostics.value = buildString {
                 append("Строк: ")
                 append(count)
+                if (countDelta != null) { append(" (").append(String.format(Locale.US, "%+d", countDelta)).append(")") }
                 append(", средняя длина описания: ")
                 append(String.format(Locale.US, "%.1f", avgDesc))
                 append(" символов, дубликатов: ")
@@ -143,6 +150,7 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
                 append(", размер БД: ")
                 append(String.format(Locale.US, "%.1f", dbSizeMb))
                 append(" МБ")
+                if (sizeDelta != null) { append(" (").append(String.format(Locale.US, "%+.1f", sizeDelta)).append(" МБ)") }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,20 +33,17 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.theme.WarmOrange
 
 @Composable
 fun AboutScreen(
-    epgDiagnostics: String = "",
-    onLoadDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val buttonFocusRequester = remember { FocusRequester() }
+    val screenFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         delay(80)
-        runCatching { buttonFocusRequester.requestFocus() }
+        runCatching { screenFocusRequester.requestFocus() }
     }
 
     Column(
@@ -55,7 +51,9 @@ fun AboutScreen(
             .fillMaxSize()
             .padding(32.dp)
             .verticalScroll(rememberScrollState())
-            .focusGroup(),
+            .focusGroup()
+            .focusRequester(screenFocusRequester)
+            .focusable(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -101,39 +99,6 @@ fun AboutScreen(
             color = TextSecondary
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Диагностика базы EPG",
-            style = MaterialTheme.typography.titleMedium,
-            color = WarmOrange,
-            fontWeight = FontWeight.Bold
-        )
-        if (epgDiagnostics.isNotBlank()) {
-            Text(
-                text = epgDiagnostics,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextPrimary,
-                textAlign = TextAlign.Center
-            )
-        } else {
-            Text(
-                text = "Данные ещё не собраны",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(
-            onClick = onLoadDiagnostics,
-            modifier = Modifier.focusRequester(buttonFocusRequester),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = WarmOrangeSoft,
-                contentColor = TextPrimary
-            )
-        ) {
-            Text("Проверить EPG")
-        }
     }
 }
 

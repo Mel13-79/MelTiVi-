@@ -98,6 +98,8 @@ fun SettingsScreen(
     onTransparencyChange: (Float) -> Unit,
     epgRefreshIntervalHours: Int = PlaybackPreferences.DEFAULT_EPG_REFRESH_INTERVAL_HOURS,
     onEpgRefreshIntervalChange: (Int) -> Unit = {},
+    epgDiagnostics: String = "",
+    onLoadEpgDiagnostics: () -> Unit = {},
     tvFontScale: Float = PlaybackPreferences.DEFAULT_TV_FONT_SCALE,
     onTvFontScaleChange: (Float) -> Unit = {},
     onOpenPlaylists: () -> Unit,
@@ -144,7 +146,7 @@ fun SettingsScreen(
 
     // Вход в подраздел: курсор сразу на его первый элемент
     LaunchedEffect(opened, uiMode) {
-        if (uiMode == AppUiMode.TvUi && (opened == APPEARANCE_INDEX || opened == GENERAL_INDEX)) {
+        if (uiMode == AppUiMode.TvUi && (opened == APPEARANCE_INDEX || opened == GENERAL_INDEX || opened == GUIDE_INDEX)) {
             delay(80)
             runCatching { submenuFocusRequester.requestFocus() }
         }
@@ -232,6 +234,8 @@ fun SettingsScreen(
                     onEpgRefreshIntervalChange = onEpgRefreshIntervalChange,
                     firstFocusRequester = submenuFocusRequester
                 )
+            } else if (opened == GUIDE_INDEX) {
+                GuideSettings(epgDiagnostics = epgDiagnostics, onLoadEpgDiagnostics = onLoadEpgDiagnostics, firstFocusRequester = submenuFocusRequester)
             } else {
                 Text(
                     text = "Раздел в разработке",
@@ -289,6 +293,24 @@ private fun GeneralSettings(
         }
     }
 }
+
+@Composable
+private fun GuideSettings(
+    epgDiagnostics: String,
+    onLoadEpgDiagnostics: () -> Unit,
+    firstFocusRequester: FocusRequester
+): Unit = Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+    Text("Диагностика базы EPG", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = if (epgDiagnostics.isNotBlank()) epgDiagnostics else "Данные ещё не собраны",
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (epgDiagnostics.isNotBlank()) TextPrimary else TextSecondary
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    ThemeModeButton(label = "Проверить EPG", selected = false, onClick = onLoadEpgDiagnostics, modifier = Modifier.focusRequester(firstFocusRequester))
+}
+
 
 /**
  * Настройки раздела «Внешний вид»: выбор темы и прозрачность интерфейса.

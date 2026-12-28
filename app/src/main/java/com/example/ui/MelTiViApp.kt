@@ -348,6 +348,8 @@ fun MelTiViApp(
                                 onTransparencyChange = viewModel::updateTransparency,
                                 epgRefreshIntervalHours = epgRefreshIntervalHours,
                                 onEpgRefreshIntervalChange = viewModel::updateEpgRefreshIntervalHours,
+                                epgDiagnostics = epgDiagnostics,
+                                onLoadEpgDiagnostics = { viewModel.loadEpgDiagnostics() },
                                 tvFontScale = tvFontScale,
                                 onTvFontScaleChange = viewModel::updateTvFontScale,
                                 onOpenPlaylists = { selectedTab = MainTab.PLAYLISTS },
@@ -361,8 +363,6 @@ fun MelTiViApp(
                         }
                         MainTab.ABOUT -> {
                             AboutScreen(
-                                epgDiagnostics = epgDiagnostics,
-                                onLoadDiagnostics = { viewModel.loadEpgDiagnostics() },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
