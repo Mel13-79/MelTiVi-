@@ -759,7 +759,7 @@ private fun TvChannelsContent(
                     }
                 }
                 previewChannel?.let { pc ->
-                    key(pc.id) { TvVideoPreviewCorner(pc.streamUrl) }
+                    TvVideoPreviewCorner(pc.streamUrl)
                 }
             }
 
