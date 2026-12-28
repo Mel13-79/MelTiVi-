@@ -195,7 +195,11 @@ class IptvRepository(
 
         // Резолвер строится один раз из соответствий каналов XMLTV (они предшествуют передачам).
         var resolver: Map<String, List<Long>>? = null
-        var matchedCount = 0
+        val nowMs = System.currentTimeMillis()
+        val windowStart = nowMs - 3L * 3600_000L
+        val windowEnd = nowMs + 3L * 24 * 3600_000L
+        val descMax = 300
+        val collected = HashMap<Long, EpgProgramEntity>()
 
         epgDownloader.downloadAndParse(
             epgUrl,
@@ -215,44 +219,32 @@ class IptvRepository(
             val channelResolver = resolver
                 ?: buildChannelResolver(channels, channelDisplayNames).also { resolver = it }
 
-            val entities = ArrayList<EpgProgramEntity>(batch.size)
             for (prog in batch) {
+                if (prog.endTimeMs < windowStart || prog.startTimeMs > windowEnd) continue
                 val channelIds = channelResolver[prog.xmltvChannelId.trim().lowercase()] ?: continue
                 for (channelId in channelIds) {
-                    entities.add(
-                        EpgProgramEntity(
-                            id = epgProgramId(playlistId, channelId, prog.startTimeMs),
-                            playlistId = playlistId,
-                            channelId = channelId,
-                            title = prog.title,
-                            description = prog.description,
-                            category = prog.category,
-                            startTimeMs = prog.startTimeMs,
-                            endTimeMs = prog.endTimeMs
-                        )
+                    val id = epgProgramId(playlistId, channelId, prog.startTimeMs)
+                    collected[id] = EpgProgramEntity(
+                        id = id,
+                        playlistId = playlistId,
+                        channelId = channelId,
+                        title = prog.title,
+                        description = prog.description?.take(descMax),
+                        category = prog.category,
+                        startTimeMs = prog.startTimeMs,
+                        endTimeMs = prog.endTimeMs
                     )
                 }
             }
-
-            if (entities.isNotEmpty()) {
-                // Старый кэш не удаляем: новые передачи встают на место старых
-                // (REPLACE по детерминированному id), экран не пустеет при обрыве.
-                entities.chunked(500).forEach { chunk ->
-                    dao.insertEpgPrograms(chunk)
-                }
-                matchedCount += entities.size
-            }
         }
 
-        if (matchedCount == 0) {
+        if (collected.isEmpty()) {
             throw EpgLoadException(context.getString(R.string.error_empty_epg))
         }
 
-        // Чистим только уже закончившиеся передачи и только после полной загрузки:
-        // при обрыве выше старые данные остаются на экране.
-        dao.deleteOldEpgByPlaylist(playlistId, System.currentTimeMillis())
-        dao.updatePlaylistEpgTimestamp(playlistId, System.currentTimeMillis())
-        matchedCount
+        // Одна транзакция: старый телегид заменяется новым, UI обновляется один раз.
+        dao.replaceEpgForPlaylist(playlistId, collected.values.toList(), System.currentTimeMillis())
+        collected.size
     }
 
     /**
