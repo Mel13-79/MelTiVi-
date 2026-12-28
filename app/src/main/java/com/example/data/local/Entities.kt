@@ -126,7 +126,8 @@ data class ChannelEntity(
     ],
     indices = [
         Index(value = ["playlist_id", "channel_id", "start_time_ms"]),
-        Index(value = ["channel_id"])
+        Index(value = ["channel_id"]),
+        Index(value = ["playlist_id", "start_time_ms"])
     ]
 )
 data class EpgProgramEntity(

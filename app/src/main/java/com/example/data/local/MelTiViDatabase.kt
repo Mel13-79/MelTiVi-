@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChannelEntity::class,
         EpgProgramEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class MelTiViDatabase : RoomDatabase() {
@@ -32,6 +32,12 @@ abstract class MelTiViDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE channel_groups ADD COLUMN is_visible INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_epg_programs_playlist_id_start_time_ms` ON `epg_programs` (`playlist_id`, `start_time_ms`)")
             }
         }
 
@@ -71,7 +77,7 @@ abstract class MelTiViDatabase : RoomDatabase() {
                     MelTiViDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }
