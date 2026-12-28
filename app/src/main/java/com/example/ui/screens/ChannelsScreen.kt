@@ -725,7 +725,9 @@ private fun TvChannelsContent(
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
             ) {
-                if (spotlightChannel != null) {
+                if (previewChannel != null) {
+                    // идёт видео-превью: карточку канала не показываем
+                } else if (spotlightChannel != null) {
                     TvChannelPreview(
                         channel = spotlightChannel,
                         nowNext = channelNowNextMap[spotlightChannel.id],
