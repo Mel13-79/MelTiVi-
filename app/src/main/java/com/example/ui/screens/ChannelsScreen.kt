@@ -248,6 +248,16 @@ private fun TvChannelsContent(
     val categoryLastItemRequester = remember { FocusRequester() }
     val channelFirstItemRequester = remember { FocusRequester() }
     val channelLastItemRequester = remember { FocusRequester() }
+    // Превью: первое ОК запускает видео в углу, повторное ОК на том же канале открывает плеер
+    var previewChannel by remember(activePlaylist.id) { mutableStateOf<ChannelEntity?>(null) }
+    val handleChannelClick: (ChannelEntity) -> Unit = { ch ->
+        if (previewChannel?.id == ch.id) {
+            previewChannel = null
+            onChannelClick(ch)
+        } else {
+            previewChannel = ch
+        }
+    }
     val scope = rememberCoroutineScope()
     val categoryListState = rememberLazyListState()
     val channelListState = rememberLazyListState()
@@ -644,7 +654,7 @@ private fun TvChannelsContent(
                                         else -> false
                                     }
                                 }
-                                .clickable { onChannelClick(channel) }
+                                .clickable { handleChannelClick(channel) }
                                 .focusable()
                                 // Вправо — в сетку EPG; влево оставляем свободным,
                                 // чтобы можно было вернуться в категории
@@ -723,7 +733,7 @@ private fun TvChannelsContent(
                         isLastWatched = spotlightChannel.id == lastWatchedChannel?.id,
                         onWatchClick = { onChannelClick(spotlightChannel) },
                         onToggleFavorite = { onToggleFavorite(spotlightChannel) },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = if (previewChannel != null) Modifier.fillMaxHeight().fillMaxWidth(0.5f) else Modifier.fillMaxSize()
                     )
                 } else {
                     Column(
@@ -747,6 +757,9 @@ private fun TvChannelsContent(
                             textAlign = TextAlign.Center
                         )
                     }
+                }
+                previewChannel?.let { pc ->
+                    key(pc.id) { TvVideoPreviewCorner(pc.streamUrl) }
                 }
             }
 
