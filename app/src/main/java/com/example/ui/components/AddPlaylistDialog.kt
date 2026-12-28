@@ -106,12 +106,15 @@ private fun dpadKeys(
     onLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
     onEnter: (() -> Unit)? = null,
-    passThroughArrows: Boolean = false
+    passThroughArrows: Boolean = false,
+    passThroughLeftRight: Boolean = false
 ): (KeyEvent) -> Boolean = { event ->
     val isArrow = event.key == Key.DirectionUp || event.key == Key.DirectionDown ||
         event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+    val isHorizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+    val passArrows = passThroughArrows || (isHorizontal && passThroughLeftRight)
     val isEnter = event.key == Key.Enter || event.key == Key.DirectionCenter || event.key == Key.NumPadEnter
-    if (isArrow && !passThroughArrows) {
+    if (isArrow && !passArrows) {
         if (event.type == KeyEventType.KeyDown) {
             when (event.key) {
                 Key.DirectionUp -> onUp?.invoke()
@@ -242,10 +245,6 @@ fun AddPlaylistDialog(
         }
     }
 
-    LaunchedEffect(imeVisible) {
-        if (!imeVisible) editField = -1
-    }
-
     OverlayDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
         dismissOnBack = !isLoading,
@@ -288,11 +287,13 @@ fun AddPlaylistDialog(
                                 onUp = { focusNow(nameFocusRequester) },
                                 onDown = { focusNow(urlFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(0, nameFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 0
+                                passThroughArrows = !isTv || (editField == 0 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 0
                             )
                         )
                         .focusRequester(nameFocusRequester)
                         .testTag("playlist_name_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 0) editField = -1 }
                 )
 
                 OutlinedTextField(
@@ -322,11 +323,13 @@ fun AddPlaylistDialog(
                                 onUp = { focusNow(nameFocusRequester) },
                                 onDown = { focusNow(epgFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(1, urlFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 1
+                                passThroughArrows = !isTv || (editField == 1 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 1
                             )
                         )
                         .focusRequester(urlFocusRequester)
                         .testTag("playlist_url_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 1) editField = -1 }
                 )
 
                                 OutlinedTextField(
@@ -361,11 +364,13 @@ fun AddPlaylistDialog(
                                 onUp = { focusNow(urlFocusRequester) },
                                 onDown = { focusNow(saveButtonFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(2, epgFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 2
+                                passThroughArrows = !isTv || (editField == 2 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 2
                             )
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("playlist_epg_url_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 2) editField = -1 }
                 )
 
                 if (isLoading) {
@@ -560,10 +565,6 @@ fun PlaylistSettingsDialog(
         }
     }
 
-    LaunchedEffect(imeVisible) {
-        if (!imeVisible) editField = -1
-    }
-
     OverlayDialog(
         onDismissRequest = onDismiss,
         containerColor = CardSurface,
@@ -603,11 +604,13 @@ fun PlaylistSettingsDialog(
                                 onUp = { focusNow(nameFocusRequester) },
                                 onDown = { focusNow(urlFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(0, nameFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 0
+                                passThroughArrows = !isTv || (editField == 0 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 0
                             )
                         )
                         .focusRequester(nameFocusRequester)
                         .testTag("settings_playlist_name_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 0) editField = -1 }
                 )
 
                 OutlinedTextField(
@@ -636,11 +639,13 @@ fun PlaylistSettingsDialog(
                                 onUp = { focusNow(nameFocusRequester) },
                                 onDown = { focusNow(epgFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(1, urlFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 1
+                                passThroughArrows = !isTv || (editField == 1 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 1
                             )
                         )
                         .focusRequester(urlFocusRequester)
                         .testTag("settings_playlist_url_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 1) editField = -1 }
                 )
 
                                 OutlinedTextField(
@@ -674,11 +679,13 @@ fun PlaylistSettingsDialog(
                                 onUp = { focusNow(urlFocusRequester) },
                                 onDown = { if (groups.isNotEmpty()) focusNow(groupRequesters.first()) else focusNow(saveButtonFocusRequester) },
                                 onEnter = if (isTv) ({ openKeyboard(2, epgFocusRequester) }) else null,
-                                passThroughArrows = !isTv || editField == 2
+                                passThroughArrows = !isTv || (editField == 2 && imeVisible),
+                                passThroughLeftRight = !isTv || editField == 2
                             )
                         )
                         .focusRequester(epgFocusRequester)
                         .testTag("settings_epg_url_input")
+                        .onFocusChanged { if (!it.isFocused && editField == 2) editField = -1 }
                 )
 
                 if (groups.isNotEmpty()) {
