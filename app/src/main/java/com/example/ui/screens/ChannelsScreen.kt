@@ -241,14 +241,18 @@ private fun TvChannelsContent(
     val firstCategoryFocusRequester = remember { FocusRequester() }
     // На первом элементе контента висит либо внешний приёмник из меню, либо собственный:
     // два FocusRequester на одном элементе не вешаем
-    val firstCategoryRequester = firstContentFocusRequester ?: firstCategoryFocusRequester
+    val firstCategoryRequester = firstCategoryFocusRequester
     // Фокус для сетки EPG: вправо из списка каналов переводит курсор сюда
     val epgFocusRequester = remember { FocusRequester() }
     // Requester'ы каналов по id: из EPG по «влево» возвращаемся на текущий канал
     val channelFocusRequesters = remember(activePlaylist.id) { mutableMapOf<Long, FocusRequester>() }
     val categoryLastItemRequester = remember { FocusRequester() }
-    val channelFirstItemRequester = remember { FocusRequester() }
+    val ownFirstChannelRequester = remember { FocusRequester() }
+    val channelFirstItemRequester = firstContentFocusRequester ?: ownFirstChannelRequester
     val channelLastItemRequester = remember { FocusRequester() }
+    var categoriesVisible by remember { mutableStateOf(false) }
+    val categoryRequesters = remember { mutableMapOf<Long, FocusRequester>() }
+    var interactionTick by remember { mutableStateOf(0) }
     // Превью: первое ОК запускает видео в углу, повторное ОК на том же канале открывает плеер
     var previewChannelId by rememberSaveable(activePlaylist.id) { mutableStateOf<Long?>(null) }
     val previewChannel: ChannelEntity? = previewChannelId?.let { pid ->
@@ -296,9 +300,8 @@ private fun TvChannelsContent(
         if (showSearchBar || displaySections.isEmpty() || initialCategoryFocusDone) {
             return@LaunchedEffect
         }
-        categoryListState.scrollToItem(0)
         delay(60)
-        runCatching { firstCategoryRequester.requestFocus() }
+        runCatching { channelFirstItemRequester.requestFocus() }
         initialCategoryFocusDone = true
     }
 
@@ -309,6 +312,62 @@ private fun TvChannelsContent(
     val spotlightChannel = currentGroupChannels.getOrNull(focusedChannelIndex)
         ?: lastWatchedChannel
         ?: currentGroupChannels.firstOrNull()
+
+    // Часы, расписание канала и граница «Завтра»
+    val clockText = remember(currentTimeMs / 60_000L) {
+        java.text.SimpleDateFormat("EEE, d MMM, HH:mm", java.util.Locale("ru"))
+            .format(java.util.Date(currentTimeMs))
+    }
+    val tomorrowStartMs = remember(currentTimeMs / 3_600_000L) {
+        java.util.Calendar.getInstance().apply {
+            timeInMillis = currentTimeMs
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+    }
+    val scheduleProgs = remember(spotlightChannel?.id, epgProgramsByChannel, currentTimeMs / 60_000L) {
+        spotlightChannel
+            ?.let { epgProgramsByChannel[it.id] }
+            ?.filter { it.endTimeMs > currentTimeMs }
+            ?.sortedBy { it.startTimeMs }
+            ?.take(40)
+            ?: emptyList()
+    }
+
+    // Скрыть панель категорий и вернуть фокус в список каналов
+    val hideCategories: () -> Unit = {
+        categoriesVisible = false
+        scope.launch {
+            delay(100)
+            val target = spotlightChannel?.let { channelFocusRequesters[it.id] } ?: channelFirstItemRequester
+            runCatching { target.requestFocus() }
+        }
+    }
+    // Показ категорий: фокус на выбранной категории
+    LaunchedEffect(categoriesVisible) {
+        if (categoriesVisible) {
+            delay(100)
+            val idx = displaySections.indexOfFirst { it.groupId == selectedTvGroupId }.coerceAtLeast(0)
+            runCatching { categoryListState.scrollToItem(idx) }
+            delay(50)
+            runCatching { (categoryRequesters[selectedTvGroupId] ?: firstCategoryRequester).requestFocus() }
+        }
+    }
+    // 20 секунд без нажатий при активном превью: полный экран
+    LaunchedEffect(previewChannelId, interactionTick) {
+        val pc = previewChannel
+        if (pc != null && !showSearchBar) {
+            delay(20_000L)
+            openPlayer(pc)
+        }
+    }
+    BackHandler(enabled = categoriesVisible) { hideCategories() }
+    BackHandler(enabled = !categoriesVisible && !showSearchBar && previewChannel != null) {
+        previewChannel?.let { openPlayer(it) }
+    }
 
     // При первом открытии — ставим фокус на последний просмотренный канал
     LaunchedEffect(groupedSections, lastWatchedChannel?.id, showSearchBar) {
@@ -348,7 +407,7 @@ private fun TvChannelsContent(
         val target = lastWatchedChannel
         if (target == null) {
             delay(100)
-            runCatching { firstCategoryRequester.requestFocus() }
+            runCatching { channelFirstItemRequester.requestFocus() }
             return@LaunchedEffect
         }
         val sectionIdx = displaySections.indexOfFirst { sec ->
@@ -356,14 +415,14 @@ private fun TvChannelsContent(
         }
         if (sectionIdx < 0) {
             delay(100)
-            runCatching { firstCategoryRequester.requestFocus() }
+            runCatching { channelFirstItemRequester.requestFocus() }
             return@LaunchedEffect
         }
         selectedTvGroupId = displaySections[sectionIdx].groupId
         val channelIdx = displaySections[sectionIdx].channels.indexOfFirst { it.id == target.id }
         if (channelIdx < 0) {
             delay(100)
-            runCatching { firstCategoryRequester.requestFocus() }
+            runCatching { channelFirstItemRequester.requestFocus() }
             return@LaunchedEffect
         }
         focusedChannelIndex = channelIdx
@@ -378,18 +437,29 @@ private fun TvChannelsContent(
         if (channelRequester != null) {
             runCatching { channelRequester.requestFocus() }
         } else {
-            runCatching { firstCategoryRequester.requestFocus() }
+            runCatching { channelFirstItemRequester.requestFocus() }
         }
     }
 
     Row(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) interactionTick++
+                false
+            },
         horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
+        if (categoriesVisible) {
+        var panelHadFocus by remember { mutableStateOf(false) }
         // ========== КАТЕГОРИИ (20%) ==========
         Column(
             modifier = Modifier
-                .weight(0.20f)
+                .weight(0.26f)
+                .onFocusChanged {
+                    if (it.hasFocus) panelHadFocus = true
+                    else if (panelHadFocus) { panelHadFocus = false; categoriesVisible = false }
+                }
                 .fillMaxHeight()
                 .background(ObsidianSurface.copy(alpha = panelAlpha))
                 // Списки начинаются чуть ниже верхней кромки, а не впритык к ней
@@ -426,6 +496,7 @@ private fun TvChannelsContent(
                         else -> groupFocusRequester
                     }
                     var isFocused by remember { mutableStateOf(false) }
+                    SideEffect { categoryRequesters[section.groupId] = effectiveGroupFocusRequester }
 
                     Surface(
                         modifier = Modifier
@@ -455,11 +526,16 @@ private fun TvChannelsContent(
                                         }
                                         true
                                     }
+                                    event.type == KeyEventType.KeyDown &&
+                                        (event.key == Key.DirectionRight || event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
+                                        hideCategories()
+                                        true
+                                    }
                                     else -> false
                                 }
                             }
                             .focusable()
-                            .focusProperties { left = FocusRequester.Cancel }
+                            .focusProperties { left = FocusRequester.Default }
                             .clip(RoundedCornerShape(6.dp))
                             .focusBorder(isFocused, RoundedCornerShape(6.dp))
                             .testTag("group_item_${section.groupId}"),
@@ -484,10 +560,12 @@ private fun TvChannelsContent(
             }
         }
 
+        }
+
         // ========== КАНАЛЫ (30%) ==========
         Column(
             modifier = Modifier
-                .weight(0.30f)
+                .weight(0.34f)
                 .fillMaxHeight()
                 .background(ObsidianSurface.copy(alpha = panelAlpha))
                 // Синхронно с категориями: список каналов тоже опускаем
@@ -656,6 +734,10 @@ private fun TvChannelsContent(
                                             }
                                             true
                                         }
+                                        event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft -> {
+                                            categoriesVisible = true
+                                            true
+                                        }
                                         else -> false
                                     }
                                 }
@@ -663,7 +745,7 @@ private fun TvChannelsContent(
                                 .focusable()
                                 // Вправо — в сетку EPG; влево оставляем свободным,
                                 // чтобы можно было вернуться в категории
-                                .focusProperties { right = epgFocusRequester }
+                                .focusProperties { right = FocusRequester.Cancel }
                                 .clip(RoundedCornerShape(6.dp))
                                 .focusBorder(hasFocus, RoundedCornerShape(6.dp))
                                 .testTag("channel_item_${channel.id}"),
@@ -688,7 +770,8 @@ private fun TvChannelsContent(
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
+                                Column(modifier = Modifier.weight(1f)) {
+Text(
                                     text = channel.name,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = MaterialTheme.typography.bodyMedium.fontSize * tvFontScale,
@@ -697,8 +780,28 @@ private fun TvChannelsContent(
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
                                 )
+val nowProg = channelNowNextMap[channel.id]?.current
+                                    if (nowProg != null) {
+                                        Text(
+                                            text = nowProg.title,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = if (hasFocus) WarmOrange else TextSecondary
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val progSpan = (nowProg.endTimeMs - nowProg.startTimeMs).coerceAtLeast(1L)
+                                        val progFrac = ((currentTimeMs - nowProg.startTimeMs).toFloat() / progSpan.toFloat()).coerceIn(0f, 1f)
+                                        LinearProgressIndicator(
+                                            progress = { progFrac },
+                                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                            color = WarmOrange,
+                                            trackColor = OutlineSubtle
+                                        )
+                                    }
+}
                                 if (channel.isFavorite) {
                                     Icon(
                                         imageVector = Icons.Filled.Star,
@@ -716,23 +819,110 @@ private fun TvChannelsContent(
             }
         }
 
-        // ========== ПРЕВЬЮ + EPG (50%) ==========
+        // ========== РАСПИСАНИЕ КАНАЛА (пока категории скрыты) ==========
+        if (!categoriesVisible) {
+            Column(
+                modifier = Modifier
+                    .weight(0.26f)
+                    .fillMaxHeight()
+                    .background(ObsidianBg.copy(alpha = panelAlpha))
+                    .padding(start = 8.dp, end = 8.dp, top = 56.dp, bottom = 12.dp)
+            ) {
+                if (spotlightChannel != null) {
+                    Text(
+                        text = spotlightChannel.name,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = WarmOrange,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 10.dp)
+                    )
+                }
+                if (scheduleProgs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.guide_no_programs_for_channel),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        itemsIndexed(items = scheduleProgs, key = { _, p -> p.id }) { idx, prog ->
+                            val isNow = prog.startTimeMs <= currentTimeMs && prog.endTimeMs > currentTimeMs
+                            val showTomorrow = prog.startTimeMs >= tomorrowStartMs &&
+                                (idx == 0 || scheduleProgs[idx - 1].startTimeMs < tomorrowStartMs)
+                            Column {
+                                if (showTomorrow) {
+                                    Text(
+                                        text = "Завтра",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            color = WarmOrange,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 8.dp)
+                                ) {
+                                    Text(
+                                        text = RussianFormatters.formatShortTime(prog.startTimeMs),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = if (isNow) WarmOrange else TextSecondary,
+                                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                                        ),
+                                        modifier = Modifier.width(56.dp)
+                                    )
+                                    Text(
+                                        text = prog.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = if (isNow) WarmOrange else TextPrimary,
+                                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ========== ПРАВАЯ ЧАСТЬ: ВИДЕО + КАРТОЧКА ПЕРЕДАЧИ ==========
         Column(
             modifier = Modifier
-                .weight(0.50f)
+                .weight(0.40f)
                 .fillMaxHeight()
                 .background(ObsidianBg.copy(alpha = panelAlpha))
+                .padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
         ) {
-            // --- Превью (35% высоты правой части) ---
+            Text(
+                text = clockText,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextSecondary,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(bottom = 8.dp)
+            )
             Box(
                 modifier = Modifier
-                    .then(if (previewChannel != null) Modifier else Modifier.weight(0.35f))
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
-                    .then(if (previewChannel != null) Modifier.aspectRatio(16f / 9f) else Modifier)
+                    .aspectRatio(16f / 9f)
             ) {
                 if (previewChannel != null) {
-                    // идёт видео-превью: карточку канала не показываем
+                    TvVideoPreviewCorner(previewChannel.streamUrl)
                 } else if (spotlightChannel != null) {
                     TvChannelPreview(
                         channel = spotlightChannel,
@@ -741,7 +931,7 @@ private fun TvChannelsContent(
                         isLastWatched = spotlightChannel.id == lastWatchedChannel?.id,
                         onWatchClick = { openPlayer(spotlightChannel) },
                         onToggleFavorite = { onToggleFavorite(spotlightChannel) },
-                        modifier = if (previewChannel != null) Modifier.fillMaxHeight().fillMaxWidth(0.5f) else Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Column(
@@ -766,30 +956,71 @@ private fun TvChannelsContent(
                         )
                     }
                 }
-                previewChannel?.let { pc ->
-                    TvVideoPreviewCorner(pc.streamUrl)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            val cardChannel = previewChannel ?: spotlightChannel
+            val cur = cardChannel?.let { channelNowNextMap[it.id]?.current }
+            if (cur != null) {
+                val minsLeft = ((cur.endTimeMs - currentTimeMs) / 60_000L).coerceAtLeast(0L)
+                val curFrac = ((currentTimeMs - cur.startTimeMs).toFloat() /
+                    (cur.endTimeMs - cur.startTimeMs).coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardSurfaceSemi,
+                    border = BorderStroke(1.dp, OutlineSubtle)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = cur.title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val descText = cur.description
+                        if (!descText.isNullOrBlank()) {
+                            Text(
+                                text = descText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 10.dp)
+                        ) {
+                            Text(
+                                text = RussianFormatters.formatShortTime(cur.startTimeMs) + " – " +
+                                    RussianFormatters.formatShortTime(cur.endTimeMs),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            LinearProgressIndicator(
+                                progress = { curFrac },
+                                modifier = Modifier.width(90.dp),
+                                color = WarmOrange,
+                                trackColor = OutlineSubtle
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "$minsLeft мин",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    }
                 }
             }
-
-            // --- Сетка EPG (65% высоты правой части) ---
-            TvChannelEpgGrid(
-                channels = currentGroupChannels,
-                epgProgramsByChannel = epgProgramsByChannel,
-                spotlightChannelId = spotlightChannel?.id,
-                currentTimeMs = currentTimeMs,
-                focusRequester = epgFocusRequester,
-                channelRequesterFor = { id -> channelFocusRequesters[id] },
-                onProgramClick = { channel, _ -> openPlayer(channel) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
-            )
         }
     }
-
 }
-
 
 /**
  * Сетка телепрограмм под превью в стиле TiViMate: под общей шкалой времени идёт
