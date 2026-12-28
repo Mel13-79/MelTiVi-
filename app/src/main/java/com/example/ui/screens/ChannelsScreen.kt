@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -721,9 +722,10 @@ private fun TvChannelsContent(
             // --- Превью (35% высоты правой части) ---
             Box(
                 modifier = Modifier
-                    .weight(0.35f)
+                    .then(if (previewChannel != null) Modifier else Modifier.weight(0.35f))
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
+                    .then(if (previewChannel != null) Modifier.aspectRatio(16f / 9f) else Modifier)
             ) {
                 if (previewChannel != null) {
                     // идёт видео-превью: карточку канала не показываем
@@ -775,7 +777,7 @@ private fun TvChannelsContent(
                 channelRequesterFor = { id -> channelFocusRequesters[id] },
                 onProgramClick = { channel, _ -> onChannelClick(channel) },
                 modifier = Modifier
-                    .weight(0.65f)
+                    .weight(1f)
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
             )
