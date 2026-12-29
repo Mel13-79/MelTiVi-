@@ -563,9 +563,14 @@ private fun TvNavigationRail(
     val lastItemRequester = requesters[MainTab.SETTINGS]
     val isCollapsed = !menuHasFocus
     val menuWidth by animateDpAsState(
-        targetValue = if (menuHasFocus) 200.dp else 72.dp,
+        targetValue = if (menuHasFocus) 200.dp else 0.dp,
         animationSpec = tween(durationMillis = 300),
         label = "tv_menu_width"
+    )
+    val menuPadding by animateDpAsState(
+        targetValue = if (menuHasFocus) 12.dp else 0.dp,
+        animationSpec = tween(durationMillis = 300),
+        label = "tv_menu_padding"
     )
     Column(
         modifier = Modifier
@@ -573,7 +578,7 @@ private fun TvNavigationRail(
             .width(menuWidth)
             .onFocusChanged { onMenuFocusChange(it.hasFocus) }
             .background(ObsidianSurface.copy(alpha = transparency))
-            .padding(horizontal = 12.dp, vertical = 20.dp)
+            .padding(horizontal = menuPadding, vertical = 20.dp)
     ) {
         AnimatedVisibility(visible = !isCollapsed) {
             Text(
