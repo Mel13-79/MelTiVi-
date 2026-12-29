@@ -445,7 +445,7 @@ private fun ThemeModeButton(
         shape = RoundedCornerShape(12.dp),
         modifier = modifier.onFocusChanged { focused = it.isFocused },
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (focused) WarmOrange.copy(alpha = 0.2f) else Color.Transparent,
+            containerColor = if (focused) WarmOrange.copy(alpha = 0.25f) else Color.Transparent,
             contentColor = when {
                 focused -> WarmOrange
                 selected -> WarmOrange

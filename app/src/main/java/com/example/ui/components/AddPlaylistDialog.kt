@@ -89,6 +89,7 @@ import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.WarmOrange
+import com.example.ui.theme.focusBorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -498,8 +499,7 @@ private fun GroupRow(
                 }
             }
             .testTag("group_row_${group.id}")
-            .border(2.dp, if (focused) WarmOrange else Color.Transparent, RoundedCornerShape(12.dp))
-            .background(if (focused) WarmOrange.copy(alpha = 0.15f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .focusBorder(focused, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

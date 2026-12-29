@@ -15,6 +15,6 @@ import androidx.compose.ui.unit.dp
 fun Modifier.focusBorder(isFocused: Boolean, shape: Shape): Modifier {
     if (!isFocused) return this
     return this
-        .background(WarmOrange.copy(alpha = 0.2f), shape)
+        .background(WarmOrange.copy(alpha = 0.25f), shape)
         .border(2.dp, WarmOrange, shape)
 }
