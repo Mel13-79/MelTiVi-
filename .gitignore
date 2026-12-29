@@ -21,3 +21,6 @@ debug.keystore
 *.keystore
 keystore-base64.txt
 .dsh-code-index/
+
+*.apk
+app-debug.apk

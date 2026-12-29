@@ -846,7 +846,7 @@ val nowProg = channelNowNextMap[channel.id]?.current
                     )
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -860,6 +860,7 @@ val nowProg = channelNowNextMap[channel.id]?.current
                                     Text(
                                         text = "Завтра",
                                         style = MaterialTheme.typography.titleSmall.copy(
+                                            fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.4f,
                                             color = WarmOrange,
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -874,14 +875,16 @@ val nowProg = channelNowNextMap[channel.id]?.current
                                     Text(
                                         text = RussianFormatters.formatShortTime(prog.startTimeMs),
                                         style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.4f,
                                             color = if (isNow) WarmOrange else TextSecondary,
                                             fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
                                         ),
-                                        modifier = Modifier.width(56.dp)
+                                        modifier = Modifier.width(80.dp)
                                     )
                                     Text(
                                         text = prog.title,
                                         style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.4f,
                                             color = if (isNow) WarmOrange else TextPrimary,
                                             fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
                                         ),
