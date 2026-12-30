@@ -2,6 +2,7 @@
 
 package com.example.ui.screens
 
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 
 import androidx.compose.animation.animateColorAsState
@@ -760,6 +761,9 @@ Box {
                             runCatching { rowProgramRequester.requestFocus() }.isSuccess
                         }
                         event.type == KeyEventType.KeyDown &&
+    (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
+    event.nativeKeyEvent.repeatCount > 0 -> true
+event.type == KeyEventType.KeyDown &&
                             (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
                             longPressFired = false
                             holdJob?.cancel()

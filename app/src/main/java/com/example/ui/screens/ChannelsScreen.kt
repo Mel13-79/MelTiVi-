@@ -2,6 +2,7 @@
 
 package com.example.ui.screens
 
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -750,6 +751,9 @@ private fun TvChannelsContent(
                                             true
                                         }
                                         event.type == KeyEventType.KeyDown &&
+    (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
+    event.nativeKeyEvent.repeatCount > 0 -> true
+event.type == KeyEventType.KeyDown &&
                                             (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
                                             longPressFired = false
                                             holdJob?.cancel()
