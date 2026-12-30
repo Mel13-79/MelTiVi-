@@ -43,6 +43,9 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.ViewStream
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -694,13 +697,15 @@ private fun TvChannelsContent(
                             else -> perChannelFocusRequester
                         }
                         var hasFocus by remember { mutableStateOf(false) }
+                                var menuOpen by remember { mutableStateOf(false) }
 
                         // Регистрируем requester канала, чтобы из EPG можно было вернуться влево
                         SideEffect {
                             channelFocusRequesters[channel.id] = effectiveChannelFocusRequester
                         }
 
-                        Surface(
+                        Box {
+                            Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(effectiveChannelFocusRequester)
@@ -738,7 +743,10 @@ private fun TvChannelsContent(
                                         else -> false
                                     }
                                 }
-                                .clickable { handleChannelClick(channel) }
+                                .combinedClickable(
+                                    onClick = { handleChannelClick(channel) },
+                                    onLongClick = { menuOpen = true }
+                                )
                                 .focusable()
                                 // Вправо — в сетку EPG; влево оставляем свободным,
                                 // чтобы можно было вернуться в категории
@@ -809,6 +817,16 @@ val nowProg = channelNowNextMap[channel.id]?.current
                                             .size(16.dp)
                                     )
                                 }
+                            }
+                        }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(if (channel.isFavorite) "Убрать из избранного" else "В избранное") },
+                                    onClick = {
+                                        menuOpen = false
+                                        onToggleFavorite(channel)
+                                    }
+                                )
                             }
                         }
                     }

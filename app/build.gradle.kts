@@ -21,8 +21,8 @@ android {
     applicationId = "com.aistudio.meltivi.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 63
-    versionName = "1.0.62"
+    versionCode = 66
+    versionName = "1.0.65"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

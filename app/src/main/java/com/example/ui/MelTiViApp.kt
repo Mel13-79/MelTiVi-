@@ -302,7 +302,8 @@ fun MelTiViApp(
                                 firstContentFocusRequester = contentFocusRequester,
                                 onWatchChannel = { channel ->
                                     openChannelInPlayer(channel, guideChannels)
-                                }
+                                },
+                                onToggleFavorite = viewModel::toggleFavorite
                             )
                         }
                         MainTab.PLAYLISTS -> {

@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
@@ -128,6 +131,7 @@ fun TvGuideScreen(
     onOpenPlaylistSettings: (PlaylistEntity) -> Unit,
     onNavigateToPlaylists: () -> Unit,
     onWatchChannel: (ChannelEntity) -> Unit,
+    onToggleFavorite: (ChannelEntity) -> Unit = {},
     firstContentFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
@@ -532,6 +536,7 @@ fun TvGuideScreen(
                         horizontalScroll = horizontalScroll,
                         uiMode = uiMode,
                         onChannelClick = { onWatchChannel(channel) },
+                        onToggleFavorite = { onToggleFavorite(channel) },
                         onProgramClick = { program ->
                             selectedProgramPair = channel to program
                         }
@@ -676,6 +681,7 @@ private fun GuideChannelRow(
     horizontalScroll: ScrollState,
     uiMode: AppUiMode,
     onChannelClick: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
     onProgramClick: (EpgProgramEntity) -> Unit,
     isFirstChannel: Boolean = false,
     isLastChannel: Boolean = false,
@@ -683,6 +689,7 @@ private fun GuideChannelRow(
     onWrapToLast: () -> Unit = {}
 ) {
     var channelFocused by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val channelCellRequester = remember(channel.id) { FocusRequester() }
     val effectiveChannelRequester = focusRequester ?: channelCellRequester
     val rowProgramRequester = remember(channel.id) { FocusRequester() }
@@ -724,14 +731,18 @@ private fun GuideChannelRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Левая ячейка канала (нажатие открывает эфир канала)
-        Surface(
-            onClick = onChannelClick,
+Box {
+    Surface(
             color = (if (channelFocused) CardSurfaceElevated else ObsidianSurface)
                 .copy(alpha = LocalInterfaceTransparency.current),
             border = if (channelFocused) BorderStroke(2.dp, WarmOrange) else null,
             modifier = Modifier
                 .width(channelColWidth)
                 .fillMaxHeight()
+                .combinedClickable(
+                    onClick = onChannelClick,
+                    onLongClick = { menuOpen = true }
+                )
                 .focusRequester(effectiveChannelRequester)
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
@@ -771,6 +782,16 @@ private fun GuideChannelRow(
                 )
             }
         }
+    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        DropdownMenuItem(
+            text = { Text(if (channel.isFavorite) "Убрать из избранного" else "В избранное") },
+            onClick = {
+                menuOpen = false
+                onToggleFavorite()
+            }
+        )
+    }
+}
 
         Box(
             modifier = Modifier
