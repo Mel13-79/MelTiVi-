@@ -809,7 +809,23 @@ Box {
                 )
             }
         }
+var showInfo by remember { mutableStateOf(false) }
+val clipboardMgr = androidx.compose.ui.platform.LocalClipboardManager.current
+if (showInfo) {
+    AlertDialog(
+        onDismissRequest = { showInfo = false },
+        title = { Text(channel.name) },
+        text = {
+            Column {
+                Text("tvg-id: " + (channel.tvgId?.takeIf { it.isNotBlank() } ?: "нет"))
+                Text("Ссылка: " + channel.streamUrl)
+            }
+        },
+        confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Закрыть") } }
+    )
+}
     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+DropdownMenuItem(text = { Text("Смотреть") }, onClick = { menuOpen = false; onChannelClick() })
         DropdownMenuItem(
             text = { Text(if (channel.isFavorite) "Убрать из избранного" else "В избранное") },
             onClick = {
@@ -817,7 +833,10 @@ Box {
                 onToggleFavorite()
             }
         )
-    }
+    
+DropdownMenuItem(text = { Text("Информация о канале") }, onClick = { menuOpen = false; showInfo = true })
+DropdownMenuItem(text = { Text("Копировать ссылку потока") }, onClick = { menuOpen = false; clipboardMgr.setText(androidx.compose.ui.text.AnnotatedString(channel.streamUrl)) })
+}
 }
 
         Box(

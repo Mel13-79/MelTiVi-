@@ -2,6 +2,8 @@
 
 package com.example.ui.screens
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.ExperimentalFoundationApi
 
 import androidx.activity.compose.BackHandler
@@ -845,7 +847,24 @@ val nowProg = channelNowNextMap[channel.id]?.current
                                 }
                             }
                         }
+var showInfo by remember { mutableStateOf(false) }
+val clipboardMgr = androidx.compose.ui.platform.LocalClipboardManager.current
+if (showInfo) {
+    AlertDialog(
+        onDismissRequest = { showInfo = false },
+        title = { Text(channel.name) },
+        text = {
+            Column {
+                Text("Сейчас в эфире: " + (channelNowNextMap[channel.id]?.current?.title ?: "нет данных"))
+                Text("tvg-id: " + (channel.tvgId?.takeIf { it.isNotBlank() } ?: "нет"))
+                Text("Ссылка: " + channel.streamUrl)
+            }
+        },
+        confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Закрыть") } }
+    )
+}
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+DropdownMenuItem(text = { Text("Смотреть") }, onClick = { menuOpen = false; openPlayer(channel) })
                                 DropdownMenuItem(
                                     text = { Text(if (channel.isFavorite) "Убрать из избранного" else "В избранное") },
                                     onClick = {
@@ -853,7 +872,10 @@ val nowProg = channelNowNextMap[channel.id]?.current
                                         onToggleFavorite(channel)
                                     }
                                 )
-                            }
+                            
+DropdownMenuItem(text = { Text("Информация о канале") }, onClick = { menuOpen = false; showInfo = true })
+DropdownMenuItem(text = { Text("Копировать ссылку потока") }, onClick = { menuOpen = false; clipboardMgr.setText(androidx.compose.ui.text.AnnotatedString(channel.streamUrl)) })
+}
                         }
                     }
                 }
