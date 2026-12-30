@@ -705,6 +705,8 @@ private fun TvChannelsContent(
                         }
                         var hasFocus by remember { mutableStateOf(false) }
                                 var menuOpen by remember { mutableStateOf(false) }
+                                var menuOpenedAt by remember { mutableStateOf(0L) }
+                                LaunchedEffect(menuOpen) { if (menuOpen) menuOpenedAt = System.currentTimeMillis() }
                                 var holdJob by remember { mutableStateOf<Job?>(null) }
                                 var longPressFired by remember { mutableStateOf(false) }
 
@@ -866,7 +868,14 @@ if (showInfo) {
         confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Закрыть") } }
     )
 }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(
+    expanded = menuOpen,
+    onDismissRequest = { menuOpen = false },
+    modifier = Modifier.onPreviewKeyEvent { ev ->
+        (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter) &&
+            System.currentTimeMillis() - menuOpenedAt < 1000L
+    }
+) {
 DropdownMenuItem(text = { Text("Смотреть") }, onClick = { menuOpen = false; openPlayer(channel) })
                                 DropdownMenuItem(
                                     text = { Text(if (channel.isFavorite) "Убрать из избранного" else "В избранное") },
