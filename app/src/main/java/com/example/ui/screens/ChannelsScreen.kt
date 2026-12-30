@@ -1,4 +1,8 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.example.ui.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
 
 import androidx.activity.compose.BackHandler
 
