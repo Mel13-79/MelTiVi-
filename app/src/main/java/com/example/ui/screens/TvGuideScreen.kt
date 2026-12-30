@@ -2,7 +2,6 @@
 
 package com.example.ui.screens
 
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 
 import androidx.compose.animation.animateColorAsState
