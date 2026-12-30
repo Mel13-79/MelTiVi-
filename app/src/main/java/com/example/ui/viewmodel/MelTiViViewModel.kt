@@ -321,7 +321,15 @@ class MelTiViViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         val byGroup = channels.groupBy { it.groupId }
-        for (group in groupList.filter { it.isVisible }) {
+        val collator = java.text.Collator.getInstance(java.util.Locale("ru")).apply {
+            strength = java.text.Collator.PRIMARY
+        }
+        val orderedGroups = groupList.filter { it.isVisible }.sortedWith(Comparator { a, b ->
+            val pa = if (a.name.trim().equals("Недавние", ignoreCase = true)) 0 else 1
+            val pb = if (b.name.trim().equals("Недавние", ignoreCase = true)) 0 else 1
+            if (pa != pb) pa - pb else collator.compare(a.name.trim(), b.name.trim())
+        })
+        for (group in orderedGroups) {
             val list = byGroup[group.id]
             if (!list.isNullOrEmpty()) {
                 sections.add(
