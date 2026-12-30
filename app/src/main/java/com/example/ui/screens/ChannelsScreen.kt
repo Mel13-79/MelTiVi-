@@ -123,6 +123,7 @@ import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.ChannelGroupSection
 import com.example.ui.viewmodel.ChannelNowNext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -702,6 +703,8 @@ private fun TvChannelsContent(
                         }
                         var hasFocus by remember { mutableStateOf(false) }
                                 var menuOpen by remember { mutableStateOf(false) }
+                                var holdJob by remember { mutableStateOf<Job?>(null) }
+                                var longPressFired by remember { mutableStateOf(false) }
 
                         // Регистрируем requester канала, чтобы из EPG можно было вернуться влево
                         SideEffect {
@@ -742,6 +745,25 @@ private fun TvChannelsContent(
                                         }
                                         event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft -> {
                                             categoriesVisible = true
+                                            true
+                                        }
+                                        event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
+                                            longPressFired = false
+                                            holdJob?.cancel()
+                                            holdJob = scope.launch {
+                                                delay(600)
+                                                longPressFired = true
+                                                menuOpen = true
+                                            }
+                                            true
+                                        }
+                                        event.type == KeyEventType.KeyUp &&
+                                            (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
+                                            holdJob?.cancel()
+                                            holdJob = null
+                                            if (!longPressFired) handleChannelClick(channel)
+                                            longPressFired = false
                                             true
                                         }
                                         else -> false

@@ -110,6 +110,7 @@ import com.example.ui.theme.focusBorder
 import com.example.ui.theme.WarmOrangeSoft
 import com.example.ui.util.RussianFormatters
 import com.example.ui.viewmodel.EpgLoadProgress
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -694,6 +695,9 @@ private fun GuideChannelRow(
 ) {
     var channelFocused by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    var longPressFired by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val channelCellRequester = remember(channel.id) { FocusRequester() }
     val effectiveChannelRequester = focusRequester ?: channelCellRequester
     val rowProgramRequester = remember(channel.id) { FocusRequester() }
@@ -749,13 +753,32 @@ Box {
                 )
                 .focusRequester(effectiveChannelRequester)
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        event.key == Key.DirectionRight &&
-                        targetProgramIndex >= 0
-                    ) {
-                        runCatching { rowProgramRequester.requestFocus() }.isSuccess
-                    } else {
-                        false
+                    when {
+                        event.type == KeyEventType.KeyDown &&
+                            event.key == Key.DirectionRight &&
+                            targetProgramIndex >= 0 -> {
+                            runCatching { rowProgramRequester.requestFocus() }.isSuccess
+                        }
+                        event.type == KeyEventType.KeyDown &&
+                            (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
+                            longPressFired = false
+                            holdJob?.cancel()
+                            holdJob = scope.launch {
+                                delay(600)
+                                longPressFired = true
+                                menuOpen = true
+                            }
+                            true
+                        }
+                        event.type == KeyEventType.KeyUp &&
+                            (event.key == Key.DirectionCenter || event.key == Key.Enter) -> {
+                            holdJob?.cancel()
+                            holdJob = null
+                            if (!longPressFired) onChannelClick()
+                            longPressFired = false
+                            true
+                        }
+                        else -> false
                     }
                 }
                 .onFocusChanged { channelFocused = it.isFocused }
